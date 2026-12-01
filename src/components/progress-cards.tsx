@@ -141,12 +141,19 @@ export function MonthlyChangeCard({ lock }: { lock: Lock }) {
 export function DebtFreeCard({ lock }: { lock: Lock }) {
   const money = lock.money;
   const plan = useDebtPlan();
+  const today = useToday();
   const order = useStore((s) => s.settings.payoffOrder);
   const currency = useStore((s) => s.settings.currency);
   if (!plan) return null;
   const whole = (cents: number) => money(cents, { whole: true });
+  // A long one (a mortgage) puts the last payoff decades out. Leading with the
+  // next debt to go keeps a win in sight, without guessing which debts count.
+  const next = plan.debts[0]?.paidOff;
+  const yearsOut = plan.payoff ? plan.payoff.year - parseDateKey(today).y : 0;
   const sentence = plan.payoff
-    ? `Debt-free in ${monthName(plan.payoff)}, at this pace.`
+    ? next && plan.debts.length > 1 && yearsOut > 5 && plan.payoff.year - next.year >= 3
+      ? `${plan.debts[0].account.name} paid off by ${shortName(next)}. Debt-free by ${plan.payoff.year}.`
+      : `Debt-free in ${monthName(plan.payoff)}, at this pace.`
     : plan.perMonth != null
       ? `${whole(plan.owed)} owed. It hasn’t come down lately.`
       : `${whole(plan.owed)} owed.`;
