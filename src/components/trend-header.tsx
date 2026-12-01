@@ -70,7 +70,7 @@ export function TrendHeader({
     if (i == null) hintTimer.current = setTimeout(() => setHint(false), HINT_MS);
   };
 
-  const points = sliceSeries(series, range, today);
+  const points = sliceSeries(series, range, today, { toToday: false });
   const showHint = gated && (scrub != null || hint);
   const overall = seriesChange(points);
   const good = invert ? overall.delta <= 0 : overall.delta >= 0;

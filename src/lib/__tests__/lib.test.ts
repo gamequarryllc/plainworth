@@ -143,6 +143,29 @@ test('slicing a series to a range', () => {
   assert.equal(single.length, 2);
 });
 
+test('the big chart ends at the last entry instead of a new month with nothing entered', () => {
+  const series = buildSeries(snaps, accounts, cats, { signed: true });
+  // Last entry Mar 1; it's now Apr 1 and nothing is entered for April.
+  const all = sliceSeries(series, 'ALL', '2026-04-01', { toToday: false });
+  assert.equal(all[all.length - 1].day, dayNumber('2026-03-01'));
+  assert.ok(!all[all.length - 1].carried);
+  // Small charts still run flat to today, marked as carried so dragging skips it.
+  const small = sliceSeries(series, 'ALL', '2026-04-01');
+  assert.equal(small[small.length - 1].day, dayNumber('2026-04-01'));
+  assert.equal(small[small.length - 1].carried, true);
+  // The range start is carried too.
+  const threeMonths = sliceSeries(series, '3M', '2026-04-01', { toToday: false });
+  assert.equal(threeMonths[0].carried, true);
+  // A range with nothing entered in it still shows a flat line to today.
+  const quiet = sliceSeries(series, '1M', '2026-05-15', { toToday: false });
+  assert.deepEqual(quiet.map((p) => p.value), [140_00, 140_00]);
+  assert.ok(quiet.every((p) => p.carried));
+  // One entry still draws a line, ending on that entry.
+  const one = sliceSeries([{ day: dayNumber('2026-03-01'), value: 5 }], 'ALL', '2026-04-01', { toToday: false });
+  assert.equal(one.length, 2);
+  assert.equal(one[1].day, dayNumber('2026-03-01'));
+});
+
 const spendCats: SpendCategory[] = [
   { id: 'rent', name: 'Rent', group: 'recurring', order: 0, hidden: false },
   { id: 'food', name: 'Groceries', group: 'variable', order: 0, hidden: false },
