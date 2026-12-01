@@ -1005,8 +1005,8 @@ function EmergencyFundCard() {
       <View style={styles.fundStats}>
         {[
           ["Saved", whole(balance)],
-          ["A Month", whole(monthly)],
-          [`${goal} ${goal === 1 ? "Month" : "Months"}`, whole(target)],
+          ["Monthly Costs", whole(monthly)],
+          ["Goal", whole(target)],
         ].map(([label, value]) => (
           <View key={label} style={styles.fundStat}>
             <Text variant="footnote" color="secondary">
