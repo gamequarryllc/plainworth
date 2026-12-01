@@ -16,6 +16,12 @@ export interface SeriesPoint {
   value: Cents;
   /** When this update was saved, for days with more than one, so the chart can show the time. */
   at?: number;
+  /**
+   * A value carried over to a date with no entry (the start of a range, or
+   * today), so the line spans the range. Dragging the chart skips it, so it
+   * never reads as a balance entered on that date.
+   */
+  carried?: boolean;
 }
 
 /**
@@ -235,10 +241,18 @@ export function rangeStart(range: RangeKey, today: DateKey): number | null {
 
 /**
  * Cut a series down to a range. The first point carries the value as of the
- * range start (when there is history before it) and the line is extended flat
- * to today.
+ * range start (when there is history before it). Small charts extend the line
+ * flat to today so they all cover the same span; with `toToday: false` (the big
+ * chart you drag across) the line ends at the last entry, so a new month with
+ * nothing entered doesn't show up as if it had a balance. When the range has no
+ * entry of its own, the line still runs flat to today to show nothing changed.
  */
-export function sliceSeries(points: SeriesPoint[], range: RangeKey, today: DateKey): SeriesPoint[] {
+export function sliceSeries(
+  points: SeriesPoint[],
+  range: RangeKey,
+  today: DateKey,
+  opts: { toToday?: boolean } = {},
+): SeriesPoint[] {
   if (points.length === 0) return [];
   const todayDay = dayNumber(today);
   const start = rangeStart(range, today);
@@ -251,11 +265,14 @@ export function sliceSeries(points: SeriesPoint[], range: RangeKey, today: DateK
       if (p.day <= start) before = p;
       else out.push(p);
     }
-    if (before) out.unshift({ day: start, value: before.value });
+    if (before) out.unshift({ day: start, value: before.value, carried: true });
   }
   const last = out[out.length - 1];
-  if (last && last.day < todayDay) out.push({ day: todayDay, value: last.value });
-  if (out.length === 1) out.unshift({ day: out[0].day - 1, value: out[0].value });
+  const entered = out.some((p) => !p.carried);
+  if (last && last.day < todayDay && (opts.toToday !== false || !entered)) {
+    out.push({ day: todayDay, value: last.value, carried: true });
+  }
+  if (out.length === 1) out.unshift({ day: out[0].day - 1, value: out[0].value, carried: true });
   return out;
 }
 

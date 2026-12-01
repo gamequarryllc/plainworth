@@ -115,11 +115,13 @@ export function LineChart({ points, color, height = 160, baseline, onScrub, axis
   const left = xs[0];
   const area = xs.length ? `${line}L${xs[xs.length - 1].toFixed(2)},${height}L${(left ?? 0).toFixed(2)},${height}Z` : '';
 
+  // The finger picks the nearest entered point; carried-over ones (a range's
+  // start, or today with nothing entered) only shape the line.
   const indexAt = (x: number) => {
-    if (!xs.length) return null;
-    let best = 0;
-    for (let i = 1; i < xs.length; i++) {
-      if (Math.abs(xs[i] - x) < Math.abs(xs[best] - x)) best = i;
+    let best: number | null = null;
+    for (let i = 0; i < xs.length; i++) {
+      if (points[i]?.carried) continue;
+      if (best == null || Math.abs(xs[i] - x) < Math.abs(xs[best] - x)) best = i;
     }
     return best;
   };
