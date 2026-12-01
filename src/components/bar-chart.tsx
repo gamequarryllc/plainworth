@@ -262,7 +262,7 @@ const UPDOWN = 8;
  * not a choice: when the finger lifts the selection clears, so there's no thin
  * bar to find and tap to get the chart back. Sideways drags keep the page still.
  */
-function useBarScrub(
+export function useBarScrub(
   count: number,
   plotW: number,
   selected: number | null,
@@ -356,7 +356,7 @@ function useBarScrub(
 }
 
 /** A bar standing on `base`, `h` tall, rounded at the top only. */
-function roundedTop(x: number, w: number, base: number, h: number): string {
+export function roundedTop(x: number, w: number, base: number, h: number): string {
   const r = Math.min(RADIUS, w / 2, h);
   const top = base - h;
   const f = (n: number) => n.toFixed(2);

@@ -1,0 +1,368 @@
+import { useState } from 'react';
+import { StyleSheet, View } from 'react-native';
+
+import { useToday } from '@/hooks/use-today';
+import type { FormatMoney } from '@/hooks/use-money';
+import { PAYOFF_ORDERS } from '@/lib/debts';
+import { MONTHS, MONTHS_SHORT, parseDateKey } from '@/lib/dates';
+import { shownYear, type Month } from '@/lib/insights';
+import { formatPercent, MASK, roundsToZero, tickLabels } from '@/lib/money';
+import {
+  changeYear,
+  debtPlan,
+  formatTook,
+  historyYears,
+  milestones,
+  movers,
+  topMovers,
+  type DebtPlan,
+} from '@/lib/progress';
+import { netWorthHistory, netWorthPace, type NetWorthMonth } from '@/lib/trends';
+import { useStore } from '@/store';
+import { useColors } from '@/theme';
+
+import { ChangeBars } from './change-bars';
+import { DebtChart } from './debt-chart';
+import { InsightCard, RankRow } from './insight-card';
+import { YearPills } from './pills';
+import { Text } from './text';
+
+/**
+ * Net Worth cards that look at progress from other sides: month by month,
+ * debts, milestones and the accounts behind it. Balances only, so they read
+ * the same whether Spending is used or not.
+ */
+
+/** How a card shows in the Pro preview or while it waits for history (see useLock on the Insights page). */
+export interface Lock {
+  locked: boolean;
+  money: FormatMoney;
+  card: { locked?: boolean; onPress?: () => void; waiting?: string };
+  text: (answer: string, teaser: string) => string;
+}
+
+const monthName = (m: Month) => `${MONTHS[m.month - 1]} ${m.year}`;
+const shortName = (m: Month) => `${MONTHS_SHORT[m.month - 1]} ${m.year}`;
+
+function useNWData() {
+  const accounts = useStore((s) => s.accounts);
+  const snapshots = useStore((s) => s.snapshots);
+  const nwCategories = useStore((s) => s.nwCategories);
+  return { accounts, snapshots, nwCategories };
+}
+
+export function useNetWorthHistory(): NetWorthMonth[] {
+  const today = useToday();
+  return netWorthHistory(useNWData(), today);
+}
+
+/** Years an account moved in, newest first: the years Biggest Movers can show. */
+export function useMoverYears(): number[] {
+  const today = useToday();
+  const data = useNWData();
+  const history = netWorthHistory(data, today);
+  return historyYears(history).filter((y) => movers(data, y, today).length > 0);
+}
+
+export function useDebtPlan(): DebtPlan | null {
+  const today = useToday();
+  const order = useStore((s) => s.settings.payoffOrder);
+  return debtPlan(useNWData(), today, order);
+}
+
+/** How much net worth went up or down each month, green or red, with the average. */
+export function MonthlyChangeCard({ lock }: { lock: Lock }) {
+  const money = lock.money;
+  const today = useToday();
+  const thisYear = parseDateKey(today).y;
+  const history = useNetWorthHistory();
+  const years = historyYears(history);
+  const [picked, setPicked] = useState<number | null>(null);
+  const [selected, setSelected] = useState<number | null>(null);
+  const year = shownYear(years, lock.locked ? null : picked, thisYear);
+  if (!history.length) return null;
+  const y = changeYear(history, year);
+  const whole = (cents: number) => money(Math.abs(cents), { whole: true });
+  const way = (cents: number) => (cents > 0 ? 'Up' : 'Down');
+  const when = year === thisYear ? 'this year' : `in ${year}`;
+
+  let sentence: string;
+  const tapped = selected != null ? y.months[selected] : null;
+  if (tapped) {
+    const name = year === thisYear ? MONTHS[tapped.month - 1] : monthName(tapped);
+    sentence = roundsToZero(tapped.change)
+      ? `About the same in ${name}.`
+      : `${way(tapped.change)} ${whole(tapped.change)} in ${name}${tapped.finished ? '' : ' so far'}.`;
+  } else if (y.average != null) {
+    sentence = roundsToZero(y.average)
+      ? `About even, month to month, ${when}.`
+      : `${way(y.average)} ${whole(y.average)} a month on average ${when}.`;
+  } else {
+    const current = [...y.months].reverse().find((m) => m != null);
+    sentence =
+      !current || roundsToZero(current.change)
+        ? 'About the same so far this month.'
+        : `${way(current.change)} ${whole(current.change)} so far in ${MONTHS[current.month - 1]}.`;
+  }
+
+  return (
+    <InsightCard
+      label="Monthly Change"
+      sentence={lock.text(sentence, 'See how much your net worth went up or down each month.')}
+      note="How much your net worth went up or down each month. A new account counts from its first balance, so adding one isn’t growth. The dashed line is the average of the finished months."
+      {...lock.card}>
+      {lock.locked ? null : (
+        <YearPills
+          years={years}
+          value={year}
+          onChange={(v) => {
+            setPicked(v);
+            setSelected(null);
+          }}
+        />
+      )}
+      <ChangeBars
+        bars={y.months.map((m, i) => ({
+          value: m?.change ?? null,
+          label: MONTHS_SHORT[i][0],
+          faded: m != null && !m.finished,
+          accessibilityLabel: m ? `${MONTHS[i]}, ${money(m.change, { whole: true, signed: true })}` : MONTHS[i],
+        }))}
+        selected={selected}
+        onSelect={lock.locked ? undefined : setSelected}
+        average={y.counted >= 2 ? y.average : null}
+        formatTick={lock.locked ? undefined : (v) => money(v, { whole: true, compact: true })}
+      />
+    </InsightCard>
+  );
+}
+
+/** Total debt over time, and when it'll be gone at the pace it's been coming down. Only with something owed. */
+export function DebtFreeCard({ lock }: { lock: Lock }) {
+  const money = lock.money;
+  const plan = useDebtPlan();
+  const order = useStore((s) => s.settings.payoffOrder);
+  const currency = useStore((s) => s.settings.currency);
+  if (!plan) return null;
+  const whole = (cents: number) => money(cents, { whole: true });
+  const sentence = plan.payoff
+    ? `Debt-free in ${monthName(plan.payoff)}, at this pace.`
+    : plan.perMonth != null
+      ? `${whole(plan.owed)} owed. It hasn’t come down lately.`
+      : `${whole(plan.owed)} owed.`;
+  const owedIn = (m: Month) =>
+    plan.ahead.find((a) => a.year === m.year && a.month === m.month)?.owed ?? 0;
+  const payoffs = plan.payoff
+    ? plan.debts.flatMap((d) => (d.paidOff ? [{ month: d.paidOff, left: owedIn(d.paidOff) }] : []))
+    : [];
+  const orderName = PAYOFF_ORDERS.find((o) => o.key === order)?.title;
+  const shown = plan.debts.slice(0, 5);
+
+  return (
+    <InsightCard
+      label="Debt-Free"
+      sentence={lock.text(sentence, 'See when you’ll be debt-free at the pace you’re paying it down.')}
+      note={
+        order === 'off'
+          ? 'At the pace your debts have come down lately, paid one at a time, largest first. Each dot is a debt paid off.'
+          : `At the pace your debts have come down lately, paid one at a time in your payoff order (${orderName}). Each dot is a debt paid off.`
+      }
+      {...lock.card}>
+      <DebtChart
+        history={plan.history}
+        ahead={plan.ahead}
+        payoffs={payoffs}
+        payoffLabel={plan.payoff ? shortName(plan.payoff) : undefined}
+        formatTicks={lock.locked ? undefined : (v) => tickLabels(v, currency)}
+      />
+      <View style={styles.rows}>
+        {shown.map((d, i) => {
+          const last = i === plan.debts.length - 1;
+          return (
+            <PayRow
+              key={d.account.id}
+              name={d.account.name}
+              when={lock.locked ? MASK : d.paidOff ? `Paid off ${shortName(d.paidOff)}` : whole(d.balance)}
+              last={last && d.paidOff != null}
+            />
+          );
+        })}
+      </View>
+    </InsightCard>
+  );
+}
+
+function PayRow({ name, when, last }: { name: string; when: string; last: boolean }) {
+  const c = useColors();
+  return (
+    <View style={styles.payRow}>
+      <View
+        style={[
+          styles.dot,
+          last ? { backgroundColor: c.up } : { borderWidth: 1.5, borderColor: c.text, backgroundColor: c.card },
+        ]}
+      />
+      <Text numberOfLines={1} style={styles.flex}>
+        {name}
+      </Text>
+      <Text tabular color="secondary">
+        {when}
+      </Text>
+    </View>
+  );
+}
+
+/** Round numbers net worth has passed, when, how long each took, and about when the next one comes. */
+export function MilestonesCard({ lock }: { lock: Lock }) {
+  const c = useColors();
+  const money = lock.money;
+  const today = useToday();
+  const thisYear = parseDateKey(today).y;
+  const history = useNetWorthHistory();
+  const pace = netWorthPace(history);
+  const ms = milestones(history, pace?.perMonth ?? null);
+  if (!ms) return null;
+  const short = (cents: number) => money(cents, { whole: true, compact: true });
+  const recent = ms.reached.slice(-4);
+  const last = ms.reached[ms.reached.length - 1];
+  const before = ms.reached[ms.reached.length - 2];
+
+  let sentence: string;
+  if (last) {
+    const when = last.month.year === thisYear ? MONTHS[last.month.month - 1] : monthName(last.month);
+    const took = last.took >= 1 ? `, ${formatTook(last.took)} after ${before ? short(before.amount) : 'you started'}` : '';
+    sentence = `${short(last.amount)} in ${when}${took}.`;
+  } else if (ms.next) {
+    sentence = `${money(ms.next.toGo, { whole: true })} to go to ${short(ms.next.amount)}.`;
+  } else {
+    sentence = `${short(ms.start.amount)} and counting.`;
+  }
+
+  const rows: { amount: string; when: string; note: string; done: boolean; line: boolean }[] = [];
+  if (ms.reached.length < 4) {
+    rows.push({ amount: short(ms.start.amount), when: shortName(ms.start.month), note: 'Start', done: true, line: false });
+  }
+  for (const r of recent) {
+    rows.push({ amount: short(r.amount), when: shortName(r.month), note: formatTook(r.took), done: true, line: true });
+  }
+  if (rows.length) rows[0].line = false;
+  if (ms.next) {
+    rows.push({
+      amount: short(ms.next.amount),
+      when: ms.next.month ? `About ${shortName(ms.next.month)}` : 'Next',
+      note: `${short(ms.next.toGo)} to go`,
+      done: false,
+      line: true,
+    });
+  }
+
+  return (
+    <InsightCard
+      label="Milestones"
+      sentence={lock.text(sentence, 'See when you passed each milestone and how long each one took.')}
+      note="The first month your net worth ended at or above each amount, and the time since the one before. The next one’s date assumes your pace over the last 12 months."
+      {...lock.card}>
+      <View style={styles.timeline}>
+        {rows.map((r, i) => (
+          <View key={`${r.amount}-${i}`} style={styles.stepRow}>
+            <View style={styles.rail}>
+              {r.line ? <View style={[styles.railLine, styles.railTop, { backgroundColor: c.up }]} /> : null}
+              {i < rows.length - 1 ? (
+                <View
+                  style={[
+                    styles.railLine,
+                    styles.railBottom,
+                    { backgroundColor: rows[i + 1].done ? c.up : c.fillStrong },
+                  ]}
+                />
+              ) : null}
+              <View
+                style={[
+                  styles.stepDot,
+                  r.done
+                    ? { backgroundColor: c.up }
+                    : { backgroundColor: c.card, borderWidth: 1.5, borderColor: c.secondary },
+                ]}
+              />
+            </View>
+            <Text weight="600" tabular color={r.done ? 'text' : 'secondary'} style={styles.stepAmount} numberOfLines={1}>
+              {r.amount}
+            </Text>
+            <Text tabular color="secondary" numberOfLines={1} style={styles.flex}>
+              {r.when}
+            </Text>
+            <Text variant="footnote" tabular color="tertiary" numberOfLines={1}>
+              {r.note}
+            </Text>
+          </View>
+        ))}
+      </View>
+    </InsightCard>
+  );
+}
+
+/** The accounts that moved net worth most in a year: the biggest gains, then the biggest drops. */
+export function BiggestMoversCard({ lock }: { lock: Lock }) {
+  const c = useColors();
+  const money = lock.money;
+  const today = useToday();
+  const thisYear = parseDateKey(today).y;
+  const data = useNWData();
+  const years = useMoverYears();
+  const [picked, setPicked] = useState<number | null>(null);
+  const year = shownYear(years, lock.locked ? null : picked, years[0] ?? thisYear);
+  const list = movers(data, year, today);
+  const top = topMovers(list);
+  if (!top.length) return null;
+  const when = year === thisYear ? 'this year' : `in ${year}`;
+  const best = list[0];
+  const worst = list[list.length - 1];
+  const sentence =
+    best.change > 0
+      ? best.debt
+        ? `Paying down ${best.account.name} helped most ${when}.`
+        : `${best.account.name} grew the most ${when}.`
+      : `${worst.account.name} dropped the most ${when}.`;
+  const biggest = Math.max(...top.map((m) => Math.abs(m.change)));
+
+  return (
+    <InsightCard
+      label="Biggest Movers"
+      sentence={lock.text(sentence, 'See which accounts moved your net worth the most.')}
+      note="How much each account added to or took from your net worth. Paying down a debt adds. A new account counts from its first balance."
+      {...lock.card}>
+      {lock.locked ? null : <YearPills years={years} value={year} onChange={setPicked} />}
+      {top.map((m) => {
+        const up = m.change > 0;
+        const note = m.debt ? (up ? 'paid down' : 'more owed') : m.ratio != null ? formatPercent(m.ratio, { signed: true }) : undefined;
+        return (
+          <RankRow
+            key={m.account.id}
+            title={m.account.name}
+            value={money(m.change, { whole: true, signed: true })}
+            valueColor={lock.locked ? undefined : up ? 'up' : 'down'}
+            share={Math.abs(m.change) / biggest}
+            color={up ? c.up : c.down}
+            note={lock.locked ? MASK : note}
+            noteColor={lock.locked || m.debt ? 'secondary' : up ? 'up' : 'down'}
+          />
+        );
+      })}
+    </InsightCard>
+  );
+}
+
+const styles = StyleSheet.create({
+  rows: { marginTop: 8 },
+  payRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 5 },
+  dot: { width: 9, height: 9, borderRadius: 5 },
+  flex: { flex: 1 },
+  timeline: { marginTop: 2 },
+  stepRow: { flexDirection: 'row', alignItems: 'center', height: 34, gap: 10 },
+  rail: { width: 14, height: 34, alignItems: 'center', justifyContent: 'center' },
+  railLine: { position: 'absolute', width: 2, left: 6 },
+  railTop: { top: 0, height: 17 },
+  railBottom: { top: 17, height: 17 },
+  stepDot: { width: 11, height: 11, borderRadius: 6 },
+  stepAmount: { width: 64 },
+});

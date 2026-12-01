@@ -14,6 +14,14 @@ import { IncomeSources } from "@/components/income-sources";
 import { InsightCard, RankRow } from "@/components/insight-card";
 import { YearPills } from "@/components/pills";
 import {
+  BiggestMoversCard,
+  DebtFreeCard,
+  MilestonesCard,
+  MonthlyChangeCard,
+  useDebtPlan,
+  useMoverYears,
+} from "@/components/progress-cards";
+import {
   InsightsUnlocked,
   InsightsWaiting,
   PreviewFooter,
@@ -257,6 +265,8 @@ function NetWorth({ filled }: { filled?: boolean }) {
   // A goal set before there's a pace still shows how far along it is, above
   // the blurred projection, so setting one never looks like it did nothing.
   const realGoal = useWaitingGoal(history[history.length - 1]?.end ?? 0);
+  const debts = useDebtPlan();
+  const moverYears = useMoverYears();
 
   if (preview && !filled && !compared) {
     return (
@@ -282,6 +292,9 @@ function NetWorth({ filled }: { filled?: boolean }) {
           ) : null}
         </Section>
       ) : null}
+      <Waiting needs={some ? null : "Needs a balance"}>
+        <MonthlyChange />
+      </Waiting>
       <Waiting needs={paced ? null : "Needs 2 months of balances"}>
         <HeadedOverride.Provider
           value={!paced && !preview && some ? realGoal : null}
@@ -289,11 +302,37 @@ function NetWorth({ filled }: { filled?: boolean }) {
           <HeadedFromStore />
         </HeadedOverride.Provider>
       </Waiting>
+      {/* Only with something owed. */}
+      {debts ? (
+        <Waiting needs={debts.perMonth != null ? null : "Needs 2 months of balances"}>
+          <DebtFree />
+        </Waiting>
+      ) : null}
+      <Waiting needs={some ? null : "Needs a balance"}>
+        <Milestones />
+      </Waiting>
+      <Waiting needs={moverYears.length ? null : "Needs 2 months of balances"}>
+        <Movers />
+      </Waiting>
       <Waiting needs={some ? null : "Needs a balance"}>
         <DistributionCard />
       </Waiting>
     </>
   );
+}
+
+// The cards below read the store they're in: your own, or the sample while they wait.
+function MonthlyChange() {
+  return <MonthlyChangeCard lock={useLock()} />;
+}
+function DebtFree() {
+  return <DebtFreeCard lock={useLock()} />;
+}
+function Milestones() {
+  return <MilestonesCard lock={useLock()} />;
+}
+function Movers() {
+  return <BiggestMoversCard lock={useLock()} />;
 }
 
 /** Your own goal, for Where You're Headed to show while its projection waits for a pace. */
