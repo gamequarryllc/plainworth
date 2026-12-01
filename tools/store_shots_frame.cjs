@@ -18,14 +18,14 @@ const PAGE = { width: 1320, height: 2868 };
 // Apple reads caption text for search: keep the wording. The pictures are written
 // numbered in this order (the order App Store Connect shows them), whatever their raw name.
 const SHOTS = [
-  { file: '01-net-worth', caption: 'Your net worth,\nwithout a bank login.' },
-  { file: '08-home-screen-widgets', caption: 'Your numbers,\nright on your Home Screen.' },
-  { file: '02-spending-year', caption: 'Your budget spreadsheet,\nnow an app.' },
-  { file: '03-where-youre-headed', caption: 'See where your\nnet worth is headed.' },
-  { file: '04-spending-by-category', caption: 'See where your\nmoney really goes.' },
-  { file: '05-debt-payoff-order', caption: 'Pay off debt faster,\navalanche or snowball.' },
-  { file: '06-emergency-fund', caption: 'Know how many months\nyour savings would last.' },
-  { file: '07-distribution-over-time', caption: 'See what your net worth\nis made of, over time.' },
+  { file: '01-net-worth', caption: 'Your net worth\nspreadsheet, upgraded.' },
+  { file: '03-where-youre-headed', caption: "See where\nyou're headed." },
+  { file: '07-distribution-over-time', caption: 'See what you own,\nover time.' },
+  { file: '05-debt-payoff-order', caption: 'Pay off debt\nfaster.' },
+  { file: '08-home-screen-widgets', caption: 'All of it, on your\nHome Screen.' },
+  { file: '02-spending-year', caption: 'Plus your budget,\nmonth by month.' },
+  { file: '04-spending-by-category', caption: 'See where your\nmoney goes.' },
+  { file: '06-emergency-fund', caption: 'Know how long your\nsavings last.' },
 ];
 
 // The screen on the page: 1320 x 2868 pixels shown 1050 wide.
