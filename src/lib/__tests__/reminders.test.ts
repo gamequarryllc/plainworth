@@ -60,6 +60,8 @@ test('reminders: what they say', () => {
     'Time for your monthly check-in. Update your balances and log November’s spending.',
   );
   assert.equal(reminderText({ ...base, repeat: 'weekly' }, new Date()), 'Time to update your balances. It takes about a minute.');
+  // Spending turned off: only balances.
+  assert.equal(reminderText(base, new Date(2026, 11, 1, 9), false), 'Time for your monthly check-in. Update your balances.');
 
   const now = new Date(2026, 10, 2, 10, 30);
   assert.equal(formatReminder(new Date(2026, 10, 2, 18), now), 'Today at 6:00 PM');

@@ -21,7 +21,7 @@ import {
   useInsightsWaiting,
 } from "@/components/insights-preview";
 import { Row, Section } from "@/components/list";
-import { SampleBanner, SampleData, startNetWorth, useSampleGuard } from "@/components/sample";
+import { SampleBanner, SampleData, startNetWorth, startSpending, useSampleGuard } from "@/components/sample";
 import { Screen } from "@/components/screen";
 import { Segmented } from "@/components/segmented";
 import { StackedBars, useCategoryColors } from "@/components/stacked-bars";
@@ -92,6 +92,7 @@ import type { SpendCategory, SpendingGoal } from "@/lib/types";
 import { SampleContext, useStore } from "@/store";
 import { usePreviewing, useSampleOn } from "@/store/sample-hidden";
 import { openPaywall } from "@/store/pro";
+import { useSections } from "@/store/sections";
 import { useColors } from "@/theme";
 
 type Part = "networth" | "spending";
@@ -113,13 +114,15 @@ export default function InsightsTab() {
   const preview = useInsightsPreview();
   const sampleOn = useSampleOn();
   const previewing = usePreviewing();
+  const shown = useSections();
   const sample =
     !preview && ((sampleOn && firstYear({ snapshots, spend }) == null) || previewing);
+  const start = shown.networth ? startNetWorth : startSpending;
   // With nothing entered yet and Pro unlocked, the page shows itself drawn
   // from made-up sample data, numbers and all. Without Pro it's the preview,
   // as ever: the same sample charts, blurred behind Unlock with Pro.
   return sample ? (
-    <SampleData start={startNetWorth}>
+    <SampleData start={start}>
       <InsightsUnlocked>
         <InsightsScreen sample />
       </InsightsUnlocked>
@@ -133,7 +136,11 @@ function InsightsScreen({ sample }: { sample?: boolean }) {
   const tabButtons = useTabButtons();
   const snapshots = useStore((s) => s.snapshots);
   const spend = useStore((s) => s.spend);
-  const [part, setPart] = useState<Part>("networth");
+  const [picked, setPart] = useState<Part>("networth");
+  // With only one of Net Worth and Spending turned on, Insights is just that one, with no toggle.
+  const shown = useSections();
+  const both = shown.networth && shown.spending;
+  const part: Part = both ? picked : shown.networth ? "networth" : "spending";
   const preview = useInsightsPreview();
   // App Store screenshot builds: plainworth:///insights?shot=spending opens on
   // Spending, ?shot=fund on Spending scrolled down to the emergency fund, and
@@ -153,7 +160,13 @@ function InsightsScreen({ sample }: { sample?: boolean }) {
         <EmptyState
           icon="chart.pie"
           title="See the bigger picture"
-          message="Once you’ve added accounts or entered a month of spending, this page shows where your net worth is headed and how your spending changes over time."
+          message={
+            both
+              ? "Once you’ve added accounts or entered a month of spending, this page shows where your net worth is headed and how your spending changes over time."
+              : shown.networth
+                ? "Once you’ve added accounts, this page shows where your net worth is headed."
+                : "Once you’ve entered a month of spending, this page shows how your spending changes over time."
+          }
         />
         <PreviewFooter />
       </Screen>
@@ -163,18 +176,20 @@ function InsightsScreen({ sample }: { sample?: boolean }) {
   return (
     <Screen title="Insights" large left={tabButtons} atEnd={STORE_SHOTS && (shot === "fund" || shot === "distribution")}>
       {sample ? (
-        <SampleBanner
-          action="Add an Account"
-          icon="plus"
-          onAction={startNetWorth}
+        shown.networth ? (
+          <SampleBanner action="Add an Account" icon="plus" onAction={startNetWorth} />
+        ) : (
+          <SampleBanner action="Enter This Month" icon="plus" onAction={startSpending} />
+        )
+      ) : null}
+      {both ? (
+        <Segmented
+          options={PARTS}
+          value={part}
+          onChange={setPart}
+          style={styles.parts}
         />
       ) : null}
-      <Segmented
-        options={PARTS}
-        value={part}
-        onChange={setPart}
-        style={styles.parts}
-      />
       {part === "networth" ? <NetWorth /> : <Spending />}
       <PreviewFooter />
     </Screen>

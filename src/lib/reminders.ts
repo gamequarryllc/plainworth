@@ -67,9 +67,11 @@ export function reminderTimes(r: Reminder, now: Date, count = AHEAD): Date[] {
 /**
  * What the reminder says. Monthly ones name the month to log: on the 1st and
  * the 15th that's the month before, on the last day it's the month ending.
+ * With Spending turned off it only asks for balances.
  */
-export function reminderText(r: Reminder, when: Date): string {
+export function reminderText(r: Reminder, when: Date, spending = true): string {
   if (r.repeat !== 'monthly') return 'Time to update your balances. It takes about a minute.';
+  if (!spending) return 'Time for your monthly check-in. Update your balances.';
   const month = r.monthDay === 0 ? when.getMonth() : (when.getMonth() + 11) % 12;
   return `Time for your monthly check-in. Update your balances and log ${MONTHS[month]}’s spending.`;
 }

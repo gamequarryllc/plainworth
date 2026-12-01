@@ -31,6 +31,7 @@ import { allProfiles, eraseEverything, restoreBackup } from '@/store/profiles';
 import { openPaywall, restorePurchases, setTestFree, setTestPro, useProStore } from '@/store/pro';
 import { markReminderOffered, resetReminderOffer } from '@/store/reminder-offer';
 import { resetSample, setPreviewing } from '@/store/sample-hidden';
+import { resetSectionsQuestion, setSections, showSectionsWithData, useSections, useShown } from '@/store/sections';
 import { useSync } from '@/store/sync';
 import { loadTestProfile, TEST_SETS } from '@/store/test-data';
 import { layout, type, useColors } from '@/theme';
@@ -41,6 +42,7 @@ const SOURCE_CODE_URL = Constants.expoConfig?.extra?.sourceCodeUrl as string | u
 
 export default function SettingsScreen() {
   const settings = useStore((s) => s.settings);
+  const shown = useSections();
   const hasData = useStore((s) => s.accounts.length > 0 || Object.keys(s.spend).length > 0);
   const [busy, setBusy] = useState(false);
   const updateSettings = useStore((s) => s.updateSettings);
@@ -125,6 +127,7 @@ export default function SettingsScreen() {
     });
     if (!ok) return;
     restoreBackup(backup);
+    showSectionsWithData(currentData());
     await flushSave();
     haptics.success();
     notify('Backup restored', 'Everything from the backup is back in Plainworth.');
@@ -229,6 +232,25 @@ export default function SettingsScreen() {
         }
       />
 
+      <Section header="Show" footer="Hidden tabs keep their data.">
+        <Row
+          title="Net Worth"
+          accessory={
+            <Switch value={shown.networth} disabled={!shown.spending} onValueChange={(v) => setSections({ networth: v })} />
+          }
+        />
+        <Row
+          title="Spending"
+          accessory={
+            <Switch value={shown.spending} disabled={!shown.networth} onValueChange={(v) => setSections({ spending: v })} />
+          }
+        />
+        <Row
+          title="Insights"
+          accessory={<Switch value={shown.insights} onValueChange={(v) => setSections({ insights: v })} />}
+        />
+      </Section>
+
       <Section
         header="General"
         footer={
@@ -250,7 +272,7 @@ export default function SettingsScreen() {
         ) : null}
       </Section>
 
-      <Reminders />
+      {shown.networth ? <Reminders /> : null}
 
       {Platform.OS === 'ios' ? (
         <Section>
@@ -294,6 +316,15 @@ export default function SettingsScreen() {
           footer="Only in TestFlight. Test as Free hides your test purchase so you can see Plainworth as a free user. Load Test Data opens a new Pro user’s first day (one balance per account, one month of spending), or 3 months, 3 years or 10 years of made-up numbers, in a profile of its own.">
           <Row title="Test as Free" accessory={<Switch value={testFree} onValueChange={setTestFree} />} />
           <Row title="Load Test Data" titleColor="tint" chevron={false} onPress={onTestData} />
+          <Row
+            title="Show First-Open Question"
+            titleColor="tint"
+            chevron={false}
+            onPress={() => {
+              if (router.canDismiss()) router.dismissAll();
+              resetSectionsQuestion();
+            }}
+          />
         </Section>
       ) : null}
 
@@ -358,6 +389,7 @@ const REPEATS: { value: ReminderRepeat; label: string }[] = [
  * two weeks or monthly. Tapping it opens Update Balances.
  */
 function Reminders() {
+  const logSpending = useShown('spending');
   const reminder = useStore((s) => s.settings.reminder);
   const updateSettings = useStore((s) => s.updateSettings);
   const [permission, setPermission] = useState<ReminderPermission | null>(null);
@@ -429,7 +461,7 @@ function Reminders() {
     ? 'Notifications are turned off for Plainworth, so reminders can’t show. Turn them on in the Settings app.'
     : next
       ? `Next reminder: ${formatReminder(next, now)}. Tapping it opens Update Balances.`
-      : `A nudge to update your balances and log your spending. It’s set on this ${DEVICE}, so nothing goes through a server.`;
+      : `A nudge to update your balances${logSpending ? ' and log your spending' : ''}. It’s set on this ${DEVICE}, so nothing goes through a server.`;
 
   return (
     <Section header="Reminders" footer={footer}>

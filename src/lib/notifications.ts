@@ -48,20 +48,21 @@ export async function askForReminders(): Promise<boolean> {
   }
 }
 
-let latest: Reminder | null = null;
+let latest: { r: Reminder; spending: boolean } | null = null;
 let queue: Promise<void> = Promise.resolve();
 
 /**
  * Set up the next reminders, replacing any set before. Called when the
  * reminder changes and each time the app opens, which keeps the month names
  * right and the reminders topped up. Calls run one at a time, using the newest
- * settings, so quick changes can't leave doubles behind.
+ * settings, so quick changes can't leave doubles behind. `spending` says
+ * whether the Spending tab is on, so the text only asks for what's in use.
  */
-export function syncReminders(reminder: Reminder): Promise<void> {
-  latest = reminder;
+export function syncReminders(reminder: Reminder, spending = true): Promise<void> {
+  latest = { r: reminder, spending };
   queue = queue.then(async () => {
-    const r = latest;
-    if (!r) return;
+    if (!latest) return;
+    const { r, spending: logSpending } = latest;
     latest = null;
     try {
       await Notifications.cancelAllScheduledNotificationsAsync();
@@ -74,7 +75,7 @@ export function syncReminders(reminder: Reminder): Promise<void> {
       }
       for (const when of reminderTimes(r, new Date(), AHEAD)) {
         await Notifications.scheduleNotificationAsync({
-          content: { body: reminderText(r, when), data: { url: OPENS } },
+          content: { body: reminderText(r, when, logSpending), data: { url: OPENS } },
           trigger: {
             type: Notifications.SchedulableTriggerInputTypes.DATE,
             date: when,

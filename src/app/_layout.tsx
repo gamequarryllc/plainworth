@@ -11,9 +11,11 @@ import { LockGate } from '@/components/lock-gate';
 import { useStackOptions } from '@/components/stack-options';
 import { syncReminders, useReminderTaps } from '@/lib/notifications';
 import { STORE_SHOTS } from '@/lib/store-shots';
+import type { Reminder } from '@/lib/types';
 import { flushSave, foldSameNames, useStore } from '@/store';
 import { startPro } from '@/store/pro';
 import { hideSample } from '@/store/sample-hidden';
+import { getSections, useSections, type Sections } from '@/store/sections';
 import { noteLaunch } from '@/store/review-prompt';
 import { startSync } from '@/store/sync';
 import { startWidgets, syncWidgets } from '@/store/widgets';
@@ -36,6 +38,11 @@ if (STORE_SHOTS) {
   });
 }
 
+/** The reminder asks for balances, so it's off while Net Worth is hidden. */
+function reminderInUse(reminder: Reminder, shown: Sections): Reminder {
+  return shown.networth ? reminder : { ...reminder, on: false };
+}
+
 export default function RootLayout() {
   const scheme = useColorScheme();
   const c = useColors();
@@ -54,7 +61,7 @@ export default function RootLayout() {
       if (state !== 'active') flushSave();
       // Top up the reminders each time the app comes back.
       else {
-        syncReminders(useStore.getState().settings.reminder);
+        syncReminders(reminderInUse(useStore.getState().settings.reminder, getSections()), getSections().spending);
         // A new day or month changes what the widgets say.
         syncWidgets();
       }
@@ -63,9 +70,10 @@ export default function RootLayout() {
   }, []);
 
   const reminder = useStore((s) => s.settings.reminder);
+  const shown = useSections();
   useEffect(() => {
-    syncReminders(reminder);
-  }, [reminder]);
+    syncReminders(reminderInUse(reminder, shown), shown.spending);
+  }, [reminder, shown]);
   useReminderTaps();
 
   const base = scheme === 'dark' ? DarkTheme : DefaultTheme;
@@ -95,6 +103,7 @@ export default function RootLayout() {
           <Stack.Screen name="spending-goal" options={modal} />
           <Stack.Screen name="emergency-fund" options={modal} />
           <Stack.Screen name="import" options={modal} />
+          <Stack.Screen name="welcome" options={modal} />
         </Stack>
         <LockGate />
         <StatusBar style="auto" />

@@ -12,6 +12,6 @@ export async function askForReminders(): Promise<boolean> {
   return true;
 }
 
-export async function syncReminders(_reminder: Reminder): Promise<void> {}
+export async function syncReminders(_reminder: Reminder, _spending = true): Promise<void> {}
 
 export function useReminderTaps() {}
