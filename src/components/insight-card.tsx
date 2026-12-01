@@ -22,7 +22,6 @@ export function InsightCard({
   onPress,
   locked,
   waiting,
-  top,
 }: {
   label: string;
   sentence: string;
@@ -34,8 +33,6 @@ export function InsightCard({
   locked?: boolean;
   /** Not enough history yet: the chart is an example, blurred behind a tag with these words ("Needs 2 months of balances"). */
   waiting?: string;
-  /** Real numbers between the sentence and the chart, never blurred (a goal's progress while the chart waits). */
-  top?: ReactNode;
 }) {
   const c = useColors();
   const dark = useColorScheme() === 'dark';
@@ -64,7 +61,6 @@ export function InsightCard({
       <Text variant="headline" style={styles.sentence}>
         {sentence}
       </Text>
-      {top}
       {children ? (
         <View style={styles.body} pointerEvents={covered ? 'none' : 'auto'}>
           {children}

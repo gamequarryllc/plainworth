@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from "expo-router";
-import { createContext, useContext, useState, type ReactElement, type ReactNode } from "react";
+import { useContext, useState, type ReactElement, type ReactNode } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 
 import { BarChart } from "@/components/bar-chart";
@@ -258,13 +258,6 @@ function NetWorth({ filled }: { filled?: boolean }) {
   // Enough of your own for the Pro preview to show it instead of the sample.
   const compared =
     history.length >= 2 && lastIndex(netWorthSoFar(history, year)) >= 0;
-  // Where You're Headed waits for a saving pace (two finished months), unless
-  // a monthly amount was typed in: growth alone looks discouragingly flat.
-  const ownMonthly = useStore((s) => s.settings.outlook.monthly);
-  const paced = netWorthPace(history) != null || ownMonthly != null;
-  // A goal set before there's a pace still shows how far along it is, above
-  // the blurred projection, so setting one never looks like it did nothing.
-  const realGoal = useWaitingGoal(history[history.length - 1]?.end ?? 0);
   const debts = useDebtPlan();
   const moverYears = useMoverYears();
 
@@ -295,12 +288,8 @@ function NetWorth({ filled }: { filled?: boolean }) {
       <Waiting needs={some ? null : "Needs a balance"}>
         <MonthlyChange />
       </Waiting>
-      <Waiting needs={paced ? null : "Needs 2 months of balances"}>
-        <HeadedOverride.Provider
-          value={!paced && !preview && some ? realGoal : null}
-        >
-          <HeadedFromStore />
-        </HeadedOverride.Provider>
+      <Waiting needs={some ? null : "Needs a balance"}>
+        <HeadedFromStore />
       </Waiting>
       {/* Only with something owed. */}
       {debts ? (
@@ -333,63 +322,6 @@ function Milestones() {
 }
 function Movers() {
   return <BiggestMoversCard lock={useLock()} />;
-}
-
-/** Your own goal, for Where You're Headed to show while its projection waits for a pace. */
-const HeadedOverride = createContext<{ sentence?: string; top: ReactNode } | null>(null);
-
-function useWaitingGoal(current: number) {
-  const money = useMoney();
-  const goal = useStore((s) => s.settings.goal);
-  const birthYear = useStore((s) => s.settings.birthYear);
-  // No goal yet: Set a Goal stays tappable above the blurred chart.
-  if (!goal) {
-    return {
-      top: (
-        <View style={styles.goalTop}>
-          <GoalLink title="Set a Goal" icon="flag" onPress={() => router.push("/goal")} />
-        </View>
-      ),
-    };
-  }
-  const target =
-    money(goal.amount, { whole: true, compact: Math.abs(goal.amount) >= 1_000_000_00 });
-  const due = goalYear(goal, birthYear);
-  const byWhen =
-    goal.age != null && birthYear != null
-      ? ` by age ${goal.age}`
-      : due != null
-        ? ` by ${due}`
-        : "";
-  const progress = goal.amount > 0 ? Math.min(Math.max(current / goal.amount, 0), 1) : 1;
-  const sentence =
-    progress >= 1
-      ? `You reached ${target}. Time for a bigger goal?`
-      : `${money(goal.amount - current, { whole: true })} to go to ${target}${byWhen}.`;
-  return { sentence, top: <GoalProgress progress={progress} /> };
-}
-
-/** The goal's bar and Edit Goal, drawn with your own numbers. */
-function GoalProgress({ progress }: { progress: number }) {
-  const c = useColors();
-  return (
-    <View style={styles.goalTop}>
-      <View style={[styles.goalTrack, { backgroundColor: c.fill }]}>
-        <View
-          style={[
-            styles.goalFill,
-            { width: `${Math.max(progress * 100, 1.5)}%`, backgroundColor: c.warning },
-          ]}
-        />
-      </View>
-      <View style={styles.goalRow}>
-        <Text variant="footnote" color="secondary" numberOfLines={1} style={styles.goalText}>
-          {`${Math.floor(progress * 100)}% of the way`}
-        </Text>
-        <GoalLink title="Edit Goal" onPress={() => router.push("/goal")} />
-      </View>
-    </View>
-  );
 }
 
 /** The card inside as it is, or with `needs`, as a blurred example that says what it's waiting for. */
@@ -622,7 +554,6 @@ function HeadedCard({
 }) {
   const c = useColors();
   const lock = useLock();
-  const real = useContext(HeadedOverride);
   const money = lock.money;
   const whole = (cents: number) => money(cents, { whole: true });
   /** "$1.7M" for goals of a million or more, "$250,000" below. */
@@ -636,7 +567,11 @@ function HeadedCard({
   const now = history[history.length - 1];
   const current = now.end;
   const base = growthOf(outlook, mix);
-  const plan: Plan = makePlan(current, pace, outlook, mix) ?? {
+  // Before there's a pace (2 finished months) or a typed monthly amount, the
+  // projection is growth alone: Investments at the Growth rate, after inflation.
+  const own = makePlan(current, pace, outlook, mix);
+  const growthOnly = own == null;
+  const plan: Plan = own ?? {
     ...base,
     monthly: 0,
     source: "pace",
@@ -743,8 +678,8 @@ function HeadedCard({
     } else {
       sentence =
         reached != null
-          ? `${target} ${when(reached)} at your pace.`
-          : `${target} is over 50 years away at your pace.`;
+          ? `${target} ${when(reached)} ${growthOnly ? "with growth alone" : "at your pace"}.`
+          : `${target} is over 50 years away ${growthOnly ? "with growth alone" : "at your pace"}.`;
     }
   } else {
     const lead =
@@ -782,7 +717,7 @@ function HeadedCard({
           : mix.invested > 0
             ? `Assumes investments growing ${ratePercent(outlook.yearlyGrowth)} a year, less ${ratePercent(outlook.inflation)} inflation.`
             : growth;
-  const note = `${assumes} In today’s money. A direction, not a promise.`;
+  const note = `${assumes}${growthOnly ? " Your own pace joins in after 2 months of balances." : ""} In today’s money. A direction, not a promise.`;
 
   const dueIndex =
     picked === "goal" && status?.due != null && !late
@@ -790,7 +725,9 @@ function HeadedCard({
       : null;
   const headline = dueIndex != null ? path[dueIndex] : projected;
   const unit =
-    dueIndex != null ? `at your pace by ${status!.dueYear}` : inYears(ahead);
+    dueIndex != null
+      ? `${growthOnly ? "with growth" : "at your pace"} by ${status!.dueYear}`
+      : inYears(ahead);
   // Dragging shows the month and amount by the finger; the big number stays.
   const tip = (i: number) => {
     const v = actual[i] ?? forecast[i];
@@ -804,14 +741,10 @@ function HeadedCard({
   return (
     <InsightCard
       label="Where You’re Headed"
-      sentence={
-        real?.sentence ??
-        lock.text(
-          sentence,
-          "See what your net worth could be in 1 to 30 years, in today’s money, and set a goal like $1M by 50.",
-        )
-      }
-      top={real?.top}
+      sentence={lock.text(
+        sentence,
+        "See what your net worth could be in 1 to 30 years, in today’s money, and set a goal like $1M by 50.",
+      )}
       {...lock.card}
       note={note}
     >
@@ -845,7 +778,7 @@ function HeadedCard({
         items={[
           { label: "Your net worth", color: c.up },
           {
-            label: "At your pace",
+            label: growthOnly ? "Growth only, for now" : "At your pace",
             color: c.up,
             dashed: true,
           },
@@ -882,7 +815,7 @@ function HeadedCard({
         onScrub={lock.locked ? undefined : () => {}}
         tip={tip}
       />
-      {real ? null : status && !late ? (
+      {status && !late ? (
         <View style={styles.goal}>
           <View style={[styles.goalTrack, { backgroundColor: c.fill }]}>
             <View
@@ -1822,10 +1755,6 @@ const styles = StyleSheet.create({
   },
   goal: {
     marginTop: 16,
-    gap: 8,
-  },
-  goalTop: {
-    marginTop: 12,
     gap: 8,
   },
   goals: {
