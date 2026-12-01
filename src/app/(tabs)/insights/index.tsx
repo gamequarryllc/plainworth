@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from "expo-router";
-import { useContext, useState, type ReactElement, type ReactNode } from "react";
+import { createContext, useContext, useState, type ReactElement, type ReactNode } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 
 import { BarChart } from "@/components/bar-chart";
@@ -254,6 +254,9 @@ function NetWorth({ filled }: { filled?: boolean }) {
   // a monthly amount was typed in: growth alone looks discouragingly flat.
   const ownMonthly = useStore((s) => s.settings.outlook.monthly);
   const paced = netWorthPace(history) != null || ownMonthly != null;
+  // A goal set before there's a pace still shows how far along it is, above
+  // the blurred projection, so setting one never looks like it did nothing.
+  const realGoal = useWaitingGoal(history[history.length - 1]?.end ?? 0);
 
   if (preview && !filled && !compared) {
     return (
@@ -280,12 +283,73 @@ function NetWorth({ filled }: { filled?: boolean }) {
         </Section>
       ) : null}
       <Waiting needs={paced ? null : "Needs 2 months of balances"}>
-        <HeadedFromStore />
+        <HeadedOverride.Provider
+          value={!paced && !preview && some ? realGoal : null}
+        >
+          <HeadedFromStore />
+        </HeadedOverride.Provider>
       </Waiting>
       <Waiting needs={some ? null : "Needs a balance"}>
         <DistributionCard />
       </Waiting>
     </>
+  );
+}
+
+/** Your own goal, for Where You're Headed to show while its projection waits for a pace. */
+const HeadedOverride = createContext<{ sentence?: string; top: ReactNode } | null>(null);
+
+function useWaitingGoal(current: number) {
+  const money = useMoney();
+  const goal = useStore((s) => s.settings.goal);
+  const birthYear = useStore((s) => s.settings.birthYear);
+  // No goal yet: Set a Goal stays tappable above the blurred chart.
+  if (!goal) {
+    return {
+      top: (
+        <View style={styles.goalTop}>
+          <GoalLink title="Set a Goal" icon="flag" onPress={() => router.push("/goal")} />
+        </View>
+      ),
+    };
+  }
+  const target =
+    money(goal.amount, { whole: true, compact: Math.abs(goal.amount) >= 1_000_000_00 });
+  const due = goalYear(goal, birthYear);
+  const byWhen =
+    goal.age != null && birthYear != null
+      ? ` by age ${goal.age}`
+      : due != null
+        ? ` by ${due}`
+        : "";
+  const progress = goal.amount > 0 ? Math.min(Math.max(current / goal.amount, 0), 1) : 1;
+  const sentence =
+    progress >= 1
+      ? `You reached ${target}. Time for a bigger goal?`
+      : `${money(goal.amount - current, { whole: true })} to go to ${target}${byWhen}.`;
+  return { sentence, top: <GoalProgress progress={progress} /> };
+}
+
+/** The goal's bar and Edit Goal, drawn with your own numbers. */
+function GoalProgress({ progress }: { progress: number }) {
+  const c = useColors();
+  return (
+    <View style={styles.goalTop}>
+      <View style={[styles.goalTrack, { backgroundColor: c.fill }]}>
+        <View
+          style={[
+            styles.goalFill,
+            { width: `${Math.max(progress * 100, 1.5)}%`, backgroundColor: c.warning },
+          ]}
+        />
+      </View>
+      <View style={styles.goalRow}>
+        <Text variant="footnote" color="secondary" numberOfLines={1} style={styles.goalText}>
+          {`${Math.floor(progress * 100)}% of the way`}
+        </Text>
+        <GoalLink title="Edit Goal" onPress={() => router.push("/goal")} />
+      </View>
+    </View>
   );
 }
 
@@ -519,6 +583,7 @@ function HeadedCard({
 }) {
   const c = useColors();
   const lock = useLock();
+  const real = useContext(HeadedOverride);
   const money = lock.money;
   const whole = (cents: number) => money(cents, { whole: true });
   /** "$1.7M" for goals of a million or more, "$250,000" below. */
@@ -700,10 +765,14 @@ function HeadedCard({
   return (
     <InsightCard
       label="Where You’re Headed"
-      sentence={lock.text(
-        sentence,
-        "See what your net worth could be in 1 to 30 years, in today’s money, and set a goal like $1M by 50.",
-      )}
+      sentence={
+        real?.sentence ??
+        lock.text(
+          sentence,
+          "See what your net worth could be in 1 to 30 years, in today’s money, and set a goal like $1M by 50.",
+        )
+      }
+      top={real?.top}
       {...lock.card}
       note={note}
     >
@@ -774,7 +843,7 @@ function HeadedCard({
         onScrub={lock.locked ? undefined : () => {}}
         tip={tip}
       />
-      {status && !late ? (
+      {real ? null : status && !late ? (
         <View style={styles.goal}>
           <View style={[styles.goalTrack, { backgroundColor: c.fill }]}>
             <View
@@ -1714,6 +1783,10 @@ const styles = StyleSheet.create({
   },
   goal: {
     marginTop: 16,
+    gap: 8,
+  },
+  goalTop: {
+    marginTop: 12,
     gap: 8,
   },
   goals: {

@@ -141,6 +141,8 @@ export function widgetSnapshot(data: Data, today: DateKey, preview = false): Wid
   const plan = makePlan(current, netWorthPace(history)?.perMonth ?? null, settings.outlook, mix);
   const status = goal && now ? goalStatus(goal, settings.birthYear, current, plan, base, now.year, now.month) : null;
   const reached = goal != null && current >= goal.amount;
+  // With no pace yet (under 2 months of balances) there's no telling if it's on track.
+  const onTrack = plan ? status?.onTrack : null;
   const reachYear =
     status && !reached && status.reachIn != null && now ? String(shift(now, status.reachIn).year) : '';
   const by = goal?.age != null ? ` by ${goal.age}` : goal?.year != null ? ` by ${goal.year}` : '';
@@ -193,8 +195,8 @@ export function widgetSnapshot(data: Data, today: DateKey, preview = false): Wid
       label: goal ? `${hidden ? 'Goal' : short(goal.amount)}${by}` : '',
       percent: status ? `${Math.floor(status.progress * 100)}%` : '',
       progress: status?.progress ?? 0,
-      status: reached ? 'Reached' : status?.onTrack == null ? '' : status.onTrack ? 'On track' : 'Behind',
-      statusTone: reached || status?.onTrack ? 1 : status?.onTrack === false ? -1 : 0,
+      status: reached ? 'Reached' : onTrack == null ? '' : onTrack ? 'On track' : 'Behind',
+      statusTone: reached || onTrack ? 1 : onTrack === false ? -1 : 0,
       reachYear,
       toGo: goal && !reached && !hidden ? `${whole(goal.amount - current)} to go` : '',
     },

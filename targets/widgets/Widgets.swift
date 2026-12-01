@@ -9,13 +9,25 @@ private let goalLink = "plainworth://goal"
 
 private let needsBalance = "Add a balance in Plainworth to see it here"
 private let needsSpending = "Add a month of spending to see it here"
-private let needsGoal = "Set a goal"
+private let setGoal = "Set a goal ›"
 
 private func noBalance(_ s: Snapshot) -> String? { s.net.has ? nil : needsBalance }
 private func noSpending(_ s: Snapshot) -> String? { s.spend.has ? nil : needsSpending }
-private func noGoal(_ s: Snapshot) -> String? {
-  if !s.net.has { return needsBalance }
-  return s.goal.has ? nil : needsGoal
+
+/// Before a goal is set: today's net worth, and a nudge to set one (a tap opens the goal sheet).
+struct NoGoal: View {
+  let s: Snapshot
+  var bar = false
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 0) {
+      Caption("Goal")
+      Amount(s.net.value).padding(.top, 4)
+      if bar { Bar(value: 0, color: Palette.green).padding(.top, 12) }
+      Spacer(minLength: 6)
+      Caption(setGoal, Palette.blue)
+    }
+  }
 }
 
 /// "Saved $1,333 · 36%"
@@ -83,16 +95,20 @@ struct GoalSmallView: View {
 
   var body: some View {
     Shell(
-      snap: snap, title: "Goal", missing: noGoal,
+      snap: snap, title: "Goal", missing: noBalance,
       link: { s in s.goal.has ? insightsLink : goalLink }
     ) { s in
-      VStack(alignment: .leading, spacing: 0) {
-        Header(title: "Goal · \(s.goal.label)", preview: s.preview)
-        Ring(value: s.goal.progress, label: s.goal.percent)
-          .frame(maxWidth: .infinity, maxHeight: .infinity)
-          .padding(.vertical, 6)
-        Caption(bottom(s), Palette.word(s.goal.statusTone))
-          .frame(maxWidth: .infinity, alignment: .center)
+      if !s.goal.has && !s.preview {
+        NoGoal(s: s)
+      } else {
+        VStack(alignment: .leading, spacing: 0) {
+          Header(title: "Goal · \(s.goal.label)", preview: s.preview)
+          Ring(value: s.goal.progress, label: s.goal.percent)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .padding(.vertical, 6)
+          Caption(bottom(s), Palette.word(s.goal.statusTone))
+            .frame(maxWidth: .infinity, alignment: .center)
+        }
       }
     }
   }
@@ -173,22 +189,26 @@ struct GoalMediumView: View {
 
   var body: some View {
     Shell(
-      snap: snap, title: "Goal", missing: noGoal,
+      snap: snap, title: "Goal", missing: noBalance,
       link: { s in s.goal.has ? insightsLink : goalLink }
     ) { s in
-      VStack(alignment: .leading, spacing: 0) {
-        HStack(spacing: 6) {
-          Caption("Goal · \(s.goal.label)")
-          Spacer(minLength: 0)
-          if s.preview { PreviewBadge() } else { Caption(s.goal.percent) }
-        }
-        Amount(s.net.value).padding(.top, 4)
-        Bar(value: s.goal.progress, color: Palette.green).padding(.top, 12)
-        Spacer(minLength: 6)
-        HStack(spacing: 6) {
-          Caption(joined([s.preview ? s.goal.percent : "", s.goal.status]), Palette.word(s.goal.statusTone))
-          Spacer(minLength: 0)
-          Caption(joined([s.goal.toGo, paceLine(s)]))
+      if !s.goal.has && !s.preview {
+        NoGoal(s: s, bar: true)
+      } else {
+        VStack(alignment: .leading, spacing: 0) {
+          HStack(spacing: 6) {
+            Caption("Goal · \(s.goal.label)")
+            Spacer(minLength: 0)
+            if s.preview { PreviewBadge() } else { Caption(s.goal.percent) }
+          }
+          Amount(s.net.value).padding(.top, 4)
+          Bar(value: s.goal.progress, color: Palette.green).padding(.top, 12)
+          Spacer(minLength: 6)
+          HStack(spacing: 6) {
+            Caption(joined([s.preview ? s.goal.percent : "", s.goal.status]), Palette.word(s.goal.statusTone))
+            Spacer(minLength: 0)
+            Caption(joined([s.goal.toGo, paceLine(s)]))
+          }
         }
       }
     }
@@ -244,7 +264,7 @@ struct GlanceView: View {
           Bar(value: s.goal.progress, color: Palette.green).padding(.top, 8)
           Caption(joined([s.goal.status, paceLine(s)]), Palette.word(s.goal.statusTone)).padding(.top, 10)
         } else {
-          Caption("Set a goal in Plainworth to follow it here").padding(.top, 12)
+          Caption(setGoal, Palette.blue).padding(.top, 12)
         }
       }
     }

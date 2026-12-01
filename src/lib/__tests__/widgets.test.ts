@@ -40,15 +40,32 @@ test('widgets: Hide Amounts leaves no amount anywhere, only percentages', () => 
   assert.match(s.spend.saved, /^\d+%$/);
 });
 
-test('widgets: nothing entered yet says so, and a goal needs setting', () => {
+test('widgets: nothing entered yet says so', () => {
   const s = widgetSnapshot(emptyData(), todayKey());
   assert.equal(s.net.has, false);
   assert.equal(s.spend.has, false);
   assert.equal(s.goal.has, false);
   assert.deepEqual(s.own.rows, []);
-  const noGoal = widgetSnapshot(sampleData(3), todayKey());
-  assert.ok(noGoal.net.has);
-  assert.equal(noGoal.goal.has, false);
+});
+
+test('widgets: with no goal set, the goal widget still has the net worth to show', () => {
+  const s = widgetSnapshot(sampleData(3), todayKey());
+  assert.ok(s.net.has);
+  assert.equal(s.goal.has, false);
+});
+
+test('widgets: a dated goal is never "Behind" before there is a pace', () => {
+  const data = sampleData(36);
+  // Keep only the latest month of balances: no pace yet.
+  const last = data.snapshots.map((x) => x.date.slice(0, 7)).sort().at(-1)!;
+  data.snapshots = data.snapshots.filter((x) => x.date.startsWith(last));
+  data.settings.goal = { amount: 10_000_000_00, year: new Date().getFullYear() + 5 };
+  const s = widgetSnapshot(data, todayKey());
+  assert.ok(s.goal.has);
+  assert.equal(s.goal.status, '');
+  assert.equal(s.goal.statusTone, 0);
+  assert.equal(s.goal.reachYear, '');
+  assert.match(s.goal.toGo, / to go$/);
 });
 
 test('widgets: a preview is marked as one', () => {
