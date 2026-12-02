@@ -73,6 +73,7 @@ export function BigAmountInput({ text, onChangeText, placeholder, autoFocus, rea
         {/* Off screen copy of the number, only to measure how wide it draws. */}
         <Text
           numberOfLines={1}
+          maxFontSizeMultiplier={1}
           style={[numberStyle, styles.measure]}
           onLayout={(e) => setMeasured({ key, width: e.nativeEvent.layout.width })}
           accessible={false}>
@@ -87,6 +88,8 @@ export function BigAmountInput({ text, onChangeText, placeholder, autoFocus, rea
           keyboardType="decimal-pad"
           autoFocus={autoFocus}
           editable={!readOnly}
+          // Already sized to fill the width; growing with Text Size would cut it off.
+          maxFontSizeMultiplier={1}
           style={[styles.input, styles.field, { fontSize: size, paddingLeft: pad, color: c.text }]}
           accessibilityLabel="Amount"
         />
@@ -94,6 +97,7 @@ export function BigAmountInput({ text, onChangeText, placeholder, autoFocus, rea
           {/* Its own line height: Text's default (body) one would clip the top of a glyph this big on iOS. */}
           <Text
             onLayout={(e) => setSymbolWidth(e.nativeEvent.layout.width)}
+            maxFontSizeMultiplier={1}
             style={[
               styles.symbol,
               { fontSize: symbolSize, lineHeight: Math.ceil(symbolSize * 1.25), color: empty ? c.tertiary : c.text },

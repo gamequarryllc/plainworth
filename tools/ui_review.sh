@@ -1,0 +1,122 @@
+#!/bin/bash
+# Photographs the app's screens in the iOS Simulator for a layout review: a small
+# iPhone (SE) and a big one, dark and light, and larger text sizes. Uses the same
+# screenshot build as tools/store_shots.sh (opens filled with the 3-year sample,
+# Pro on), and the store-shots-only `y` link parameter to scroll each screen.
+#
+#   tools/ui_review.sh [out folder]
+#
+# Nothing is signed and nothing is uploaded here.
+set -euo pipefail
+
+app="$(cd "$(dirname "$0")/.." && pwd)"
+OUT="${1:-$(mktemp -d)}"
+WORK="${WORK:-$(mktemp -d)}"
+mkdir -p "$OUT" "$WORK/logs"
+logs="$WORK/logs"
+bundle="$(node -e 'console.log(require(process.argv[1]).expo.ios.bundleIdentifier)' "$app/app.json")"
+
+say() { printf '\n== %s\n' "$*"; }
+quiet() {
+  local log="$1"; shift
+  if "$@" > "$log" 2>&1; then return 0; fi
+  echo "$1 failed:" >&2
+  grep -nE 'error:|\*\* .*FAILED \*\*' "$log" | head -40 >&2 || true
+  tail -40 "$log" >&2
+  return 1
+}
+
+say "Install the app's packages"
+(cd "$app" && quiet "$logs/npm.log" npm ci --no-audit --no-fund)
+
+say "Write the Xcode project (expo prebuild)"
+rm -rf "$app/ios"
+(cd "$app" && CI=1 quiet "$logs/prebuild.log" npx expo prebuild --platform ios --no-install)
+(cd "$app/ios" && quiet "$logs/pods.log" pod install)
+workspace="$(ls -d "$app"/ios/*.xcworkspace | head -1)"
+name="$(basename "$workspace" .xcworkspace)"
+
+say "Build for the Simulator (screenshot mode)"
+export EXPO_PUBLIC_STORE_SHOTS=1
+echo "EXPO_PUBLIC_STORE_SHOTS=1" > "$app/.env.local"
+quiet "$logs/build.log" xcodebuild -workspace "$workspace" -scheme "$name" -configuration Release \
+  -sdk iphonesimulator -destination "generic/platform=iOS Simulator" -derivedDataPath "$WORK/dd" \
+  build CODE_SIGNING_ALLOWED=NO
+built="$WORK/dd/Build/Products/Release-iphonesimulator/$name.app"
+[ -s "$built/main.jsbundle" ] || { echo "No JavaScript bundle in the app" >&2; exit 1; }
+
+runtime="$(xcrun simctl list runtimes available -j | python3 -c '
+import json,sys
+rs=[r for r in json.load(sys.stdin)["runtimes"] if r.get("platform","iOS")=="iOS" and r["isAvailable"]]
+rs.sort(key=lambda r:[int(x) for x in r["version"].split(".")])
+print(rs[-1]["identifier"])')"
+# The smallest and the biggest iPhones this runtime supports.
+read -r small big < <(xcrun simctl list devicetypes -j | python3 -c '
+import json,re,sys
+ts=[t["identifier"] for t in json.load(sys.stdin)["devicetypes"]]
+se=[t for t in ts if "iPhone-SE" in t]
+small=(sorted(se)[-1] if se else [t for t in ts if re.search(r"iPhone-1\d(e|-mini)?$",t)][0])
+mx=sorted([t for t in ts if re.search(r"iPhone-\d+-Pro-Max$",t)],key=lambda t:int(re.findall(r"\d+",t)[0]))
+print(small, mx[-1])')
+echo "runtime $runtime, small $small, big $big"
+
+links=(
+  "nw-0|plainworth:///?y=0"
+  "nw-1|plainworth:///?y=550"
+  "nw-2|plainworth:///?y=1100"
+  "sp-0|plainworth:///spending?y=0"
+  "sp-1|plainworth:///spending?y=550"
+)
+for y in $(seq 0 450 4050); do links+=("in-nw-$y|plainworth:///insights?shot=networth&y=$y"); done
+for y in $(seq 0 450 3600); do links+=("in-sp-$y|plainworth:///insights?shot=spending&y=$y"); done
+links+=(
+  "wiw-0|plainworth:///insights/where-it-went?y=0"
+  "wiw-1|plainworth:///insights/where-it-went?y=600"
+  "settings-0|plainworth:///settings?y=0"
+  "settings-1|plainworth:///settings?y=550"
+  "settings-2|plainworth:///settings?y=1100"
+  "goal|plainworth:///goal"
+  "fund|plainworth:///emergency-fund"
+  "welcome|plainworth:///welcome"
+  "share|plainworth:///share"
+  "export|plainworth:///export"
+)
+
+# config name, device type, appearance, text size
+configs=(
+  "se-dark|$small|dark|large"
+  "se-light|$small|light|large"
+  "se-xxxl|$small|dark|extra-extra-extra-large"
+  "se-ax|$small|dark|accessibility-large"
+  "max-dark|$big|dark|large"
+)
+for cfg in "${configs[@]}"; do
+  IFS='|' read -r cname dev look size <<< "$cfg"
+  say "$cname"
+  udid="$(xcrun simctl create "Review $cname" "$dev" "$runtime")"
+  python3 - "$HOME/Library/Developer/CoreSimulator/Devices/$udid/data/Library/Preferences" "$bundle" <<'PY'
+import os, plistlib, sys
+folder, bundle = sys.argv[1], sys.argv[2]
+os.makedirs(folder, exist_ok=True)
+with open(os.path.join(folder, "com.apple.launchservices.schemeapproval.plist"), "wb") as f:
+    plistlib.dump({"com.apple.CoreSimulator.CoreSimulatorBridge-->plainworth": bundle}, f)
+PY
+  xcrun simctl boot "$udid"
+  xcrun simctl bootstatus "$udid" -b > /dev/null
+  xcrun simctl ui "$udid" appearance "$look"
+  xcrun simctl ui "$udid" content_size "$size" || echo "content_size $size not supported"
+  xcrun simctl status_bar "$udid" override --time "9:41" --batteryState charged --batteryLevel 100 || true
+  xcrun simctl install "$udid" "$built"
+  xcrun simctl launch "$udid" "$bundle" > /dev/null
+  sleep 12
+  mkdir -p "$OUT/$cname"
+  for l in "${links[@]}"; do
+    file="${l%%|*}"; link="${l#*|}"
+    xcrun simctl openurl "$udid" "$link"
+    sleep 3
+    xcrun simctl io "$udid" screenshot --type=png "$OUT/$cname/$file.png" > /dev/null 2>&1 || true
+  done
+  xcrun simctl shutdown "$udid" > /dev/null 2>&1 || true
+  xcrun simctl delete "$udid" > /dev/null 2>&1 || true
+done
+say "OK: $OUT"

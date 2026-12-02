@@ -1,4 +1,4 @@
-import { Stack, useNavigation } from 'expo-router';
+import { Stack, useGlobalSearchParams, useNavigation } from 'expo-router';
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import {
   Keyboard,
@@ -15,6 +15,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { STORE_SHOTS } from '@/lib/store-shots';
 import { layout, useColors } from '@/theme';
 
 import { HeaderActions, InlineHeaderButtons, type HeaderItem } from './header-actions';
@@ -82,6 +83,14 @@ export function Screen({ title, large, left, right: rightItems, children, scroll
     const t = setTimeout(() => scrollRef.current?.scrollToEnd({ animated: false }), 400);
     return () => clearTimeout(t);
   }, [atEnd]);
+  // Screenshot builds only (tools/ui_review.sh): a `y` link parameter scrolls
+  // the screen down that far, so a script can photograph every part of it.
+  const shotY = useGlobalSearchParams<{ y?: string }>().y;
+  useEffect(() => {
+    if (!STORE_SHOTS || shotY == null) return;
+    const t = setTimeout(() => scrollRef.current?.scrollTo({ y: Number(shotY) || 0, animated: false }), 600);
+    return () => clearTimeout(t);
+  }, [shotY]);
   const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
     scrollY.current = e.nativeEvent.contentOffset.y;
   };

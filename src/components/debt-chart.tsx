@@ -43,6 +43,7 @@ export function DebtChart({
 }) {
   const c = useColors();
   const [width, setWidth] = useState(0);
+  const [labelSize, setLabelSize] = useState({ w: 64, h: 16 });
   const onLayout = (e: LayoutChangeEvent) => setWidth(e.nativeEvent.layout.width);
   const plotW = Math.max(0, width - AXIS);
   if (!history.length) return null;
@@ -66,6 +67,43 @@ export function DebtChart({
     : null;
   const labels = timeAxis(dayOf(first), dayOf(end), plotW);
   const endX = x(end);
+  const nowX = x(now);
+  const nowY = y(now.owed);
+
+  // Dots closer than this would sit on top of each other: the one drawn
+  // later stands for both (the list below names every payoff anyway).
+  const CLOSE = 9;
+  const near = (ax: number, ay: number, bx: number, by: number) => Math.hypot(ax - bx, ay - by) < CLOSE;
+  const between = payoffs
+    .slice(0, -1)
+    .map((p) => ({ cx: x(p.month), cy: y(p.left) }))
+    .filter((d) => !payoffs.length || !near(d.cx, d.cy, endX, y(0)));
+  const showNow = !between.some((d) => near(d.cx, d.cy, nowX, nowY)) && !(payoffs.length && near(nowX, nowY, endX, y(0)));
+
+  // The payoff date goes above everything under it (the dashed line and the
+  // dots), right-aligned to the payoff dot, so it never sits on a mark.
+  const label = (() => {
+    if (!payoffs.length || !payoffLabel) return null;
+    const { w, h } = labelSize;
+    const right = Math.min(endX + 4, plotW + AXIS);
+    const left = right - w;
+    let highest = y(0) - 5; // the payoff dot itself
+    const pts = [...history, ...ahead].map((p) => ({ px: x(p), py: y(p.owed) }));
+    for (let i = 0; i < pts.length; i++) {
+      const a = pts[i];
+      const b = pts[i + 1] ?? a;
+      const lo = Math.max(left - 4, Math.min(a.px, b.px));
+      const hi = Math.min(right + 4, Math.max(a.px, b.px));
+      if (lo > hi) continue;
+      const at = (px: number) => (b.px === a.px ? Math.min(a.py, b.py) : a.py + ((px - a.px) / (b.px - a.px)) * (b.py - a.py));
+      highest = Math.min(highest, at(lo), at(hi));
+    }
+    for (const d of between) if (d.cx >= left - 6 && d.cx <= right + 6) highest = Math.min(highest, d.cy - 4);
+    const top = highest - 6 - h;
+    if (top >= 0) return { top, right };
+    // No room above (a steep drop near the end): tuck it under the line, left of the dot.
+    return { top: y(0) - h - 2, right: endX - 10 };
+  })();
 
   return (
     <View>
@@ -80,9 +118,9 @@ export function DebtChart({
             {dashed ? (
               <Path d={dashed} stroke={c.down} strokeWidth={2} fill="none" strokeDasharray="5,4" opacity={0.75} strokeLinejoin="round" />
             ) : null}
-            <Circle cx={x(now)} cy={y(now.owed)} r={4} fill={c.down} />
-            {payoffs.slice(0, -1).map((p, i) => (
-              <Circle key={i} cx={x(p.month)} cy={y(p.left)} r={3.5} fill={c.card} stroke={c.text} strokeWidth={1.5} />
+            {showNow ? <Circle cx={nowX} cy={nowY} r={4} fill={c.down} /> : null}
+            {between.map((d, i) => (
+              <Circle key={i} cx={d.cx} cy={d.cy} r={3.5} fill={c.card} stroke={c.text} strokeWidth={1.5} />
             ))}
             {payoffs.length ? <Circle cx={endX} cy={y(0)} r={5} fill={c.up} /> : null}
           </Svg>
@@ -100,13 +138,17 @@ export function DebtChart({
               </Text>
             ))
           : null}
-        {width > 0 && payoffs.length && payoffLabel ? (
+        {width > 0 && label ? (
           <Text
             variant="caption"
             weight="600"
             color="up"
             numberOfLines={1}
-            style={[styles.payoff, { top: y(0) - 24, right: AXIS + plotW - endX - 4 }]}>
+            onLayout={(e) => {
+              const { width: w, height: h } = e.nativeEvent.layout;
+              if (Math.abs(w - labelSize.w) > 0.5 || Math.abs(h - labelSize.h) > 0.5) setLabelSize({ w, h });
+            }}
+            style={[styles.payoff, { top: label.top, right: AXIS + plotW - label.right }]}>
             {payoffLabel}
           </Text>
         ) : null}

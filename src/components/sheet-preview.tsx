@@ -92,6 +92,8 @@ function PreviewCell({
         numberOfLines={1}
         adjustsFontSizeToFit
         minimumFontScale={0.75}
+        // A picture of the sheet: it keeps the sheet's sizes whatever the Text Size setting.
+        maxFontSizeMultiplier={1}
         tabular
         color={s.color ? `#${s.color}` : '#1B1F26'}
         weight={s.bold ? '700' : '400'}

@@ -209,10 +209,10 @@ function PayRow({ name, when, last }: { name: string; when: string; last: boolea
           last ? { backgroundColor: c.up } : { borderWidth: 1.5, borderColor: c.text, backgroundColor: c.card },
         ]}
       />
-      <Text numberOfLines={1} style={styles.flex}>
+      <Text numberOfLines={1} style={styles.payName}>
         {name}
       </Text>
-      <Text tabular color="secondary">
+      <Text tabular color="secondary" numberOfLines={1} style={styles.payWhen}>
         {when}
       </Text>
     </View>
@@ -364,12 +364,14 @@ const styles = StyleSheet.create({
   payRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 5 },
   dot: { width: 9, height: 9, borderRadius: 5 },
   flex: { flex: 1 },
+  payName: { flex: 1, minWidth: '35%' },
+  payWhen: { flexShrink: 1 },
   timeline: { marginTop: 2 },
-  stepRow: { flexDirection: 'row', alignItems: 'center', height: 34, gap: 10 },
-  rail: { width: 14, height: 34, alignItems: 'center', justifyContent: 'center' },
+  stepRow: { flexDirection: 'row', alignItems: 'center', minHeight: 34, gap: 10 },
+  rail: { width: 14, alignSelf: 'stretch', minHeight: 34, alignItems: 'center', justifyContent: 'center' },
   railLine: { position: 'absolute', width: 2, left: 6 },
-  railTop: { top: 0, height: 17 },
-  railBottom: { top: 17, height: 17 },
+  railTop: { top: 0, bottom: '50%' },
+  railBottom: { top: '50%', bottom: 0 },
   stepDot: { width: 11, height: 11, borderRadius: 6 },
-  stepAmount: { width: 64 },
+  stepAmount: { minWidth: 64 },
 });

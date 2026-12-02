@@ -156,7 +156,7 @@ export function Row({
           title
         )}
         {typeof subtitle === "string" ? (
-          <Text variant="subheadline" color="secondary" numberOfLines={1}>
+          <Text variant="subheadline" color="secondary" numberOfLines={2}>
             {subtitle}
           </Text>
         ) : (

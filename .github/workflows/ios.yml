@@ -15,6 +15,9 @@ name: iOS build
 #               the version in App Store Connect (tools/asc_screenshots.mjs). Touches
 #               nothing else on the listing. A 6.3-inch set already on the version is
 #               replaced with the same pictures at 1206 x 2622.
+#   ui-review   Every screen photographed in the Simulator on a small and a big iPhone,
+#               dark and light, and larger text sizes, for a layout check
+#               (tools/ui_review.sh). Download them from the run's Artifacts.
 #   screenshots-upload-saved  Uploads the pictures saved in store/screenshots/ on the
 #               branch (the approved ones) the same way, without taking them again.
 #
@@ -28,7 +31,7 @@ on:
         description: "check = unsigned test build; testflight = sign and upload; screenshots = App Store pictures"
         required: true
         type: choice
-        options: [check, testflight, screenshots, screenshots-upload, screenshots-upload-saved]
+        options: [check, testflight, screenshots, screenshots-upload, screenshots-upload-saved, ui-review]
         default: check
       version:
         description: "Version shown in TestFlight and on the App Store (blank = app.json's)"
@@ -77,7 +80,7 @@ jobs:
 
   build:
     needs: privacy
-    if: ${{ !startsWith(inputs.mode || 'check', 'screenshots') }}
+    if: ${{ !startsWith(inputs.mode || 'check', 'screenshots') && inputs.mode != 'ui-review' }}
     # To build on your own Mac later, change this line to: runs-on: [self-hosted, macOS]
     runs-on: macos-latest
     timeout-minutes: 75
@@ -135,6 +138,81 @@ jobs:
           name: ios-build-logs
           path: ${{ runner.temp }}/ios/logs
           retention-days: 7
+
+  review:
+    needs: privacy
+    if: ${{ inputs.mode == 'ui-review' }}
+    runs-on: macos-latest
+    permissions:
+      contents: write
+    timeout-minutes: 150
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Restore downloaded pods from cache
+        uses: actions/cache@v4
+        with:
+          path: ~/Library/Caches/CocoaPods
+          key: pods-${{ hashFiles('package-lock.json') }}-v1
+          restore-keys: |
+            pods-
+
+      - name: Use the newest released Xcode on the runner
+        run: |
+          set -euo pipefail
+          newest="$(ls -d /Applications/Xcode_*.app | grep -viE 'beta|candidate|_rc' | sort -V | tail -1)"
+          if [ -n "$newest" ]; then sudo xcode-select -s "$newest"; fi
+          xcodebuild -version
+
+      - name: Photograph the screens in the Simulator
+        env:
+          WORK: ${{ runner.temp }}/review-work
+          EXPO_NO_TELEMETRY: "1"
+        run: bash tools/ui_review.sh "$RUNNER_TEMP/review"
+
+      - name: Keep them on the run
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ui-review
+          path: ${{ runner.temp }}/review
+          retention-days: 14
+
+      # Smaller copies on the branch the run was started from (ui-review/), so they
+      # can be looked at without downloading the artifact. Not for release branches.
+      - name: Save small copies to the branch
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          rm -rf ui-review && mkdir -p ui-review
+          [ -d "$RUNNER_TEMP/review" ] || exit 0
+          for d in "$RUNNER_TEMP"/review/*/; do
+            n="$(basename "$d")"; mkdir -p "ui-review/$n"
+            for f in "$d"*.png; do
+              [ -e "$f" ] || continue
+              sips -Z 1000 -s format jpeg -s formatOptions 70 "$f" --out "ui-review/$n/$(basename "$f" .png).jpg" > /dev/null
+            done
+          done
+          git config user.name "Game Quarry LLC"
+          git config user.email gamequarryllc@protonmail.com
+          git add ui-review
+          git commit -q -m "Layout review pictures (not for release)"
+          for i in 1 2 3 4; do
+            git pull -q --rebase "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "$BRANCH" || true
+            git push -q "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "HEAD:$BRANCH" && exit 0
+            sleep 5
+          done
+          exit 1
 
   shots:
     needs: privacy

@@ -1395,7 +1395,7 @@ function CreepCard({ all }: { all: CreepMonth[] }) {
           <View style={styles.creepStats}>
             {stats.map((x) => (
               <View key={x.label} style={styles.creepStat}>
-                <Text variant="footnote" color="secondary" numberOfLines={1}>
+                <Text variant="footnote" color="secondary" numberOfLines={2}>
                   {x.label}
                 </Text>
                 <Text
@@ -1404,6 +1404,7 @@ function CreepCard({ all }: { all: CreepMonth[] }) {
                   rounded
                   tabular
                   numberOfLines={1}
+                  adjustsFontSizeToFit
                   style={x.color ? { color: x.color } : null}
                 >
                   {whole(x.value)}
