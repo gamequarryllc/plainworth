@@ -31,7 +31,7 @@ export interface TrendLabel {
 const PAD_Y = 8;
 /** Room for the end dots. */
 const PAD_X = 5;
-const LABEL_BOX = 56;
+const LABEL_BOX = 64;
 const TAG_BOX = 96;
 const TAG_HEIGHT = 16;
 /** About one digit of the tag's type, to know how wide a tag is. */
