@@ -7,11 +7,13 @@ import { useColors } from '@/theme';
 
 /**
  * The system tab bar (Liquid Glass on iOS 26). Tabs turned off in Settings
- * are left out; their data stays.
+ * are left out; their data stays. With only one tab left there's nothing to
+ * switch between, so the bar goes away and the page fills the screen.
  */
 export default function AppTabs() {
   const c = useColors();
   const shown = useSections();
+  const visible = [shown.networth, shown.spending, shown.insights].filter(Boolean).length;
 
   // A fresh install asks once which parts to use.
   useEffect(() => {
@@ -19,7 +21,7 @@ export default function AppTabs() {
   }, [shown.asked]);
 
   return (
-    <NativeTabs tintColor={c.tint}>
+    <NativeTabs tintColor={c.tint} hidden={visible < 2}>
       <NativeTabs.Trigger name="(networth)" hidden={!shown.networth}>
         <NativeTabs.Trigger.Label>Net Worth</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf="chart.line.uptrend.xyaxis" md="show_chart" />

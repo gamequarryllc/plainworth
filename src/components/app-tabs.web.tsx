@@ -13,6 +13,7 @@ import { Text } from './text';
 /** Browser preview stand-in for the iOS tab bar. */
 export default function AppTabs() {
   const shown = useSections();
+  const visible = [shown.networth, shown.spending, shown.insights].filter(Boolean).length;
   useEffect(() => {
     if (!shown.asked) router.push('/welcome');
   }, [shown.asked]);
@@ -20,7 +21,7 @@ export default function AppTabs() {
     <Tabs>
       <TabSlot style={{ height: '100%' }} />
       <TabList asChild>
-        <Bar>
+        <Bar style={visible < 2 ? { display: 'none' } : undefined}>
         <TabTrigger name="networth" href="/" asChild>
           <TabButton icon="chart.line.uptrend.xyaxis" hidden={!shown.networth}>Net Worth</TabButton>
         </TabTrigger>
@@ -36,9 +37,9 @@ export default function AppTabs() {
   );
 }
 
-function Bar(props: TabListProps) {
+function Bar({ style, ...props }: TabListProps) {
   const c = useColors();
-  return <View {...props} style={[styles.bar, { backgroundColor: c.card, borderTopColor: c.separator }]} />;
+  return <View {...props} style={[styles.bar, { backgroundColor: c.card, borderTopColor: c.separator }, style]} />;
 }
 
 function TabButton({ children, isFocused, icon, hidden, ...props }: TabTriggerSlotProps & { icon: SFSymbol; hidden?: boolean }) {

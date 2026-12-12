@@ -232,7 +232,7 @@ export default function SettingsScreen() {
         }
       />
 
-      <Section header="Show" footer="Hidden tabs keep their data.">
+      <Section header="Show" footer="Hidden tabs keep their data. Net Worth or Spending always stays on.">
         <Row
           title="Net Worth"
           accessory={
