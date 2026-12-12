@@ -61,22 +61,6 @@ print(small, mx[-1])')
 echo "runtime $runtime, small $small, big $big"
 
 links=(
-  "nw-0|plainworth:///?y=0"
-  "nw-1|plainworth:///?y=550"
-  "nw-2|plainworth:///?y=1100"
-  "sp-0|plainworth:///spending?y=0"
-  "sp-1|plainworth:///spending?y=550"
-)
-for y in $(seq 0 450 4050); do links+=("in-nw-$y|plainworth:///insights?shot=networth&y=$y"); done
-for y in $(seq 0 450 3600); do links+=("in-sp-$y|plainworth:///insights?shot=spending&y=$y"); done
-links+=(
-  "wiw-0|plainworth:///insights/where-it-went?y=0"
-  "wiw-1|plainworth:///insights/where-it-went?y=600"
-  "settings-0|plainworth:///settings?y=0"
-  "settings-1|plainworth:///settings?y=550"
-  "settings-2|plainworth:///settings?y=1100"
-  "goal|plainworth:///goal"
-  "fund|plainworth:///emergency-fund"
   "welcome-0|plainworth:///welcome-preview?page=0"
   "welcome-1|plainworth:///welcome-preview?page=1"
   "welcome-2|plainworth:///welcome-preview?page=2"
@@ -84,17 +68,13 @@ links+=(
   "welcome-4|plainworth:///welcome-preview?page=4"
   "welcome-4-picked|plainworth:///welcome-preview?page=4&pick=1"
   "welcome-5|plainworth:///welcome-preview?page=5"
-  "share|plainworth:///share"
-  "export|plainworth:///export"
 )
 
 # config name, device type, appearance, text size
 configs=(
-  "se-dark|$small|dark|large"
-  "se-light|$small|light|large"
-  "se-xxxl|$small|dark|extra-extra-extra-large"
-  "se-ax|$small|dark|accessibility-large"
   "max-dark|$big|dark|large"
+  "max-light|$big|light|large"
+  "se-dark|$small|dark|large"
 )
 for cfg in "${configs[@]}"; do
   IFS='|' read -r cname dev look size <<< "$cfg"
