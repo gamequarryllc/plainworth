@@ -17,7 +17,7 @@ export default function ClosedAccountsScreen() {
 
   return (
     <Screen title="Closed Accounts">
-      <Section footer={`These count as ${money(0, { whole: true })} now, and their past balances stay in your net worth history. Tap one to reopen it or delete it for good.`}>
+      <Section cards footer={`These count as ${money(0, { whole: true })} now, and their past balances stay in your net worth history. Tap one to reopen it or delete it for good.`}>
         {closed.map((a) => (
           <AccountRow
             key={a.id}

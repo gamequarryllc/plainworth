@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 
-import { AccountRow, TREND_ROW_INSET } from '@/components/account-row';
+import { AccountRow } from '@/components/account-row';
 import { EmptyState } from '@/components/empty-state';
 import { Section } from '@/components/list';
 import { Screen } from '@/components/screen';
@@ -71,7 +71,7 @@ export default function CategoryScreen() {
         ]}
       />
       {open.length > 0 ? (
-        <Section header="Accounts" inset={TREND_ROW_INSET}>
+        <Section header="Accounts" cards>
           {sortAccounts(open, sort).map((s) => (
               <AccountRow
                 key={s.account.id}
@@ -83,7 +83,7 @@ export default function CategoryScreen() {
         </Section>
       ) : null}
       {closed.length > 0 ? (
-        <Section header="Closed">
+        <Section header="Closed" cards>
           {closed.map((s) => (
             <AccountRow key={s.account.id} summary={s} onPress={() => open$(s.account.id)} />
           ))}

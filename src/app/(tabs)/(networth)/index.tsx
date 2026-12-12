@@ -3,7 +3,6 @@ import { StyleSheet } from "react-native";
 
 import {
   AccountRow,
-  TREND_ROW_INSET,
   TrendRow,
 } from "@/components/account-row";
 import { Button } from "@/components/button";
@@ -260,7 +259,7 @@ function NetWorthScreen({ sample }: { sample?: boolean }) {
             ? debtNotes.join(" ")
             : undefined
         }
-        inset={TREND_ROW_INSET}
+        cards
         style={styles.listSection}
       >
         {items.map((s) => (
@@ -301,7 +300,7 @@ function NetWorthScreen({ sample }: { sample?: boolean }) {
         key={kind}
         header={title}
         headerAccessory={sortButton(kind)}
-        inset={TREND_ROW_INSET}
+        cards
         style={styles.listSection}
       >
         {sortedGroups.map(({ category, items, total }) => {
@@ -357,7 +356,7 @@ function NetWorthScreen({ sample }: { sample?: boolean }) {
       </>
 
       {closedCount > 0 ? (
-        <Section style={styles.listSection}>
+        <Section cards style={styles.listSection}>
           <Row
             title="Closed Accounts"
             value={String(closedCount)}

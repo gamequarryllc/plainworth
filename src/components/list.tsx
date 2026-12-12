@@ -1,4 +1,11 @@
-import { Children, Fragment, isValidElement, type ReactNode } from "react";
+import {
+  Children,
+  createContext,
+  Fragment,
+  isValidElement,
+  useContext,
+  type ReactNode,
+} from "react";
 import {
   Pressable,
   StyleSheet,
@@ -28,7 +35,14 @@ interface SectionProps {
   style?: StyleProp<ViewStyle>;
   /** Separator inset from the left, to line up with row text. */
   inset?: number;
+  /** Each row in its own rounded box with a small gap, inset from the screen edges (account lists). */
+  cards?: boolean;
 }
+
+/** Rows inside a card list use a little less side padding, since the box is already inset. */
+const CardRowContext = createContext(false);
+const CARD_INSET = 10;
+const CARD_PADDING = 12;
 
 /** A grouped list section, edge to edge with hairlines above and below, like iOS's plain grouped tables. */
 export function Section({
@@ -41,6 +55,7 @@ export function Section({
   children,
   style,
   inset = layout.margin,
+  cards,
 }: SectionProps) {
   const c = useColors();
   const rows = Children.toArray(children).filter((child) =>
@@ -72,7 +87,20 @@ export function Section({
           {headerAccessory}
         </View>
       ) : null}
-      {rows.length > 0 ? (
+      {rows.length > 0 && cards ? (
+        <CardRowContext.Provider value>
+          <View style={styles.cards}>
+            {rows.map((row, i) => (
+              <View
+                key={(isValidElement(row) && row.key) || i}
+                style={[styles.rowCard, { backgroundColor: c.card }]}
+              >
+                {row}
+              </View>
+            ))}
+          </View>
+        </CardRowContext.Provider>
+      ) : rows.length > 0 ? (
         <View
           style={[
             styles.card,
@@ -138,6 +166,8 @@ export function Row({
   accessibilityLabel,
 }: RowProps) {
   const c = useColors();
+  const inCard = useContext(CardRowContext);
+  const pad = inCard ? { paddingHorizontal: CARD_PADDING } : null;
   const showChevron = chevron ?? (!!onPress && !centered);
   const content = (
     <>
@@ -206,7 +236,7 @@ export function Row({
 
   if (!onPress) {
     return (
-      <View style={[styles.row, { minHeight: layout.rowHeight }]}>
+      <View style={[styles.row, pad, { minHeight: layout.rowHeight }]}>
         {content}
       </View>
     );
@@ -219,6 +249,7 @@ export function Row({
       accessibilityLabel={accessibilityLabel}
       style={({ pressed }) => [
         styles.row,
+        pad,
         { minHeight: layout.rowHeight },
         pressed && { backgroundColor: c.cardPressed },
         disabled && { opacity: 0.4 },
@@ -296,6 +327,15 @@ const styles = StyleSheet.create({
   card: {
     borderTopWidth: StyleSheet.hairlineWidth,
     borderBottomWidth: StyleSheet.hairlineWidth,
+    overflow: "hidden",
+  },
+  cards: {
+    marginHorizontal: CARD_INSET,
+    gap: 6,
+  },
+  rowCard: {
+    borderRadius: 12,
+    borderCurve: "continuous",
     overflow: "hidden",
   },
   separator: {

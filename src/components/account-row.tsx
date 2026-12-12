@@ -6,19 +6,16 @@ import { seriesChange, sliceSeries, type AccountSummary, type SeriesPoint } from
 import { useMoney } from '@/hooks/use-money';
 import { useToday } from '@/hooks/use-today';
 import { useStore } from '@/store';
-import { layout, useColors } from '@/theme';
+import { useColors } from '@/theme';
 
 import { Change } from './change';
 import { Row } from './list';
-import { Sparkline, SPARKLINE_WIDTH } from './sparkline';
+import { Sparkline } from './sparkline';
 import { Text } from './text';
 
 export function formatQuantity(q: number): string {
   return q.toLocaleString('en-US', { maximumFractionDigits: 4 });
 }
-
-/** Separator inset for sections of trend rows, so lines start at the text. */
-export const TREND_ROW_INSET = layout.margin + SPARKLINE_WIDTH + 12;
 
 export function updatedLabel(date: string | undefined): string {
   if (!date) return 'No balance yet';
