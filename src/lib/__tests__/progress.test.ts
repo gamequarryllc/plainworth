@@ -111,6 +111,12 @@ test('movers: a year of change per account, new accounts from their first balanc
   );
   assert.equal(list.find((m) => m.account.id === 'c')?.debt, true);
   assert.equal(list[0].ratio, 11_000 / 18_000);
+  // Sparkline points run the year; a debt is drawn as minus what's owed, so paying it down rises.
+  for (const m of list) {
+    const pts = m.points;
+    assert.equal(pts[pts.length - 1].value, m.debt ? -m.end : m.end);
+    assert.equal(pts[pts.length - 1].value - pts[0].value, m.change);
+  }
   const withLoss = [...list, { ...list[0], change: -100_00 }, { ...list[0], change: -500_00 }];
   assert.deepEqual(
     topMovers(withLoss).map((m) => m.change / 100),

@@ -8,9 +8,8 @@ const HEIGHT = 30;
 const PAD = 2;
 
 /** A tiny trend line for list rows, like the ones in Stocks. */
-export function Sparkline({ points, color }: { points: SeriesPoint[]; color: string }) {
+export function Sparkline({ points, color, width = SPARKLINE_WIDTH }: { points: SeriesPoint[]; color: string; width?: number }) {
   const gradientId = `spark${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
-  const width = SPARKLINE_WIDTH;
   if (points.length === 0) return <Svg width={width} height={HEIGHT} />;
 
   // Starts at the first entry, as on the big chart (no flat line before tracking began).

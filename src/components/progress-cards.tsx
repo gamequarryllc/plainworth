@@ -16,6 +16,7 @@ import {
   movers,
   topMovers,
   type DebtPlan,
+  type Mover,
 } from '@/lib/progress';
 import { netWorthHistory, netWorthPace, type NetWorthMonth } from '@/lib/trends';
 import { useStore } from '@/store';
@@ -23,7 +24,8 @@ import { useColors } from '@/theme';
 
 import { ChangeBars } from './change-bars';
 import { DebtChart } from './debt-chart';
-import { InsightCard, RankRow } from './insight-card';
+import { InsightCard } from './insight-card';
+import { Sparkline } from './sparkline';
 import { YearPills } from './pills';
 import { Text } from './text';
 
@@ -337,8 +339,6 @@ export function MilestonesCard({ lock }: { lock: Lock }) {
 
 /** The accounts that moved net worth most in a year: the biggest gains, then the biggest drops. */
 export function BiggestMoversCard({ lock }: { lock: Lock }) {
-  const c = useColors();
-  const money = lock.money;
   const today = useToday();
   const thisYear = parseDateKey(today).y;
   const data = useNWData();
@@ -357,7 +357,6 @@ export function BiggestMoversCard({ lock }: { lock: Lock }) {
         ? `Paying down ${best.account.name} helped most ${when}.`
         : `${best.account.name} grew the most ${when}.`
       : `${worst.account.name} dropped the most ${when}.`;
-  const biggest = Math.max(...top.map((m) => Math.abs(m.change)));
 
   return (
     <InsightCard
@@ -366,23 +365,46 @@ export function BiggestMoversCard({ lock }: { lock: Lock }) {
       note="How much each account added to or took from your net worth. Paying down a debt adds. A new account counts from its first balance."
       {...lock.card}>
       {lock.locked ? null : <YearPills years={years} value={year} onChange={setPicked} />}
-      {top.map((m) => {
-        const up = m.change > 0;
-        const note = m.debt ? (up ? 'paid down' : 'more owed') : m.ratio != null ? formatPercent(m.ratio, { signed: true }) : undefined;
-        return (
-          <RankRow
-            key={m.account.id}
-            title={m.account.name}
-            value={money(m.change, { whole: true, signed: true })}
-            valueColor={lock.locked ? undefined : up ? 'up' : 'down'}
-            share={Math.abs(m.change) / biggest}
-            color={up ? c.up : c.down}
-            note={lock.locked ? MASK : note}
-            noteColor={lock.locked || m.debt ? 'secondary' : up ? 'up' : 'down'}
-          />
-        );
-      })}
+      {top.map((m, i) => (
+        <MoverRow key={m.account.id} mover={m} lock={lock} first={i === 0} />
+      ))}
     </InsightCard>
+  );
+}
+
+/**
+ * One account in Biggest Movers, like a row of the Stocks watchlist: name and
+ * balance, a sparkline of its year, and the change on a green or red pill.
+ */
+function MoverRow({ mover: m, lock, first }: { mover: Mover; lock: Lock; first: boolean }) {
+  const c = useColors();
+  const up = m.change > 0;
+  const tone = lock.locked ? c.secondary : up ? c.up : c.down;
+  const balance = lock.money(m.end, { whole: true });
+  const note = m.debt ? (up ? 'paid down' : 'more owed') : m.ratio != null ? formatPercent(m.ratio, { signed: true }) : '';
+  return (
+    <View
+      style={[styles.moverRow, !first && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.separator }]}>
+      <View style={styles.flex}>
+        <Text numberOfLines={1}>{m.account.name}</Text>
+        <Text variant="footnote" color="secondary" tabular numberOfLines={1}>
+          {m.debt ? `${balance} owed` : balance}
+        </Text>
+      </View>
+      <Sparkline points={m.points} color={tone} width={64} />
+      <View style={styles.moverRight}>
+        <View style={[styles.moverPill, { backgroundColor: tone }]}>
+          <Text weight="600" tabular color="#fff" numberOfLines={1}>
+            {lock.money(m.change, { whole: true, signed: true })}
+          </Text>
+        </View>
+        {note ? (
+          <Text variant="caption" color="secondary" tabular numberOfLines={1}>
+            {lock.locked ? MASK : note}
+          </Text>
+        ) : null}
+      </View>
+    </View>
   );
 }
 
@@ -401,4 +423,7 @@ const styles = StyleSheet.create({
   railBottom: { top: '50%', bottom: 0 },
   stepDot: { width: 11, height: 11, borderRadius: 6 },
   stepAmount: { minWidth: 64 },
+  moverRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 9 },
+  moverRight: { alignItems: 'flex-end', gap: 2, minWidth: 88 },
+  moverPill: { borderRadius: 6, paddingHorizontal: 7, paddingVertical: 2, minWidth: 72, alignItems: 'flex-end' },
 });

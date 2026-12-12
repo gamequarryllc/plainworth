@@ -1,7 +1,7 @@
 import { monthlyInterest, sortDebts } from './debts';
 import { dayNumber, monthKey, parseDateKey } from './dates';
 import { valueAt, type Month } from './insights';
-import { kindOf, seriesByAccount, summarizeAccounts } from './networth';
+import { kindOf, seriesByAccount, summarizeAccounts, type SeriesPoint } from './networth';
 import { monthsBetween, shift, type NetWorthMonth } from './trends';
 import type { Account, Cents, Data, DateKey, PayoffOrder } from './types';
 
@@ -126,6 +126,13 @@ export interface Mover {
   /** The change against where it started, for an asset that started above zero. */
   ratio: number | null;
   debt: boolean;
+  /** The balance at the end of the year (today for this one); what's owed, for a debt. */
+  end: Cents;
+  /**
+   * The year's balances for a sparkline, from the start of the year (or the first
+   * balance) to the end. A debt is drawn as minus what's owed, so paying it down rises.
+   */
+  points: SeriesPoint[];
 }
 
 /**
@@ -149,7 +156,12 @@ export function movers(data: NWData, year: number, today: DateKey): Mover[] {
     const debt = kindOf(account, cats) === 'liability';
     const change = debt ? start - end : end - start;
     if (Math.round(change / 100) === 0) continue;
-    out.push({ account, change, debt, ratio: !debt && start > 0 ? change / start : null });
+    const sign = debt ? -1 : 1;
+    const first = points[0].day > from ? points[0].day : from;
+    const line: SeriesPoint[] = [{ day: first, value: sign * start }];
+    for (const p of points) if (p.day > first && p.day <= to) line.push({ day: p.day, value: sign * p.value });
+    if (line[line.length - 1].day < to) line.push({ day: to, value: sign * end });
+    out.push({ account, change, debt, end, points: line, ratio: !debt && start > 0 ? change / start : null });
   }
   return out.sort((a, b) => b.change - a.change);
 }
