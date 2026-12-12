@@ -1,9 +1,8 @@
-import { router } from 'expo-router';
 import { TabList, TabSlot, TabTrigger, Tabs, type TabListProps, type TabTriggerSlotProps } from 'expo-router/ui';
-import { useEffect } from 'react';
 import { Pressable, StyleSheet, View, type PressableProps } from 'react-native';
 import type { SFSymbol } from 'sf-symbols-typescript';
 
+import { Welcome } from '@/components/welcome';
 import { useSections } from '@/store/sections';
 import { useColors } from '@/theme';
 
@@ -14,9 +13,7 @@ import { Text } from './text';
 export default function AppTabs() {
   const shown = useSections();
   const visible = [shown.networth, shown.spending, shown.insights].filter(Boolean).length;
-  useEffect(() => {
-    if (!shown.asked) router.push('/welcome');
-  }, [shown.asked]);
+  if (!shown.asked) return <Welcome />;
   return (
     <Tabs>
       <TabSlot style={{ height: '100%' }} />

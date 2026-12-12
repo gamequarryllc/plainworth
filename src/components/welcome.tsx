@@ -1,11 +1,9 @@
-import { router } from 'expo-router';
-import { useEffect } from 'react';
-import { StyleSheet } from 'react-native';
+import { ScrollView, StyleSheet } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { SFSymbol } from 'sf-symbols-typescript';
 
 import { Icon } from '@/components/icon';
 import { Row, Section } from '@/components/list';
-import { Screen } from '@/components/screen';
 import { Text } from '@/components/text';
 import { haptics } from '@/lib/haptics';
 import { setSections, type Sections } from '@/store/sections';
@@ -33,22 +31,24 @@ const CHOICES: { title: string; subtitle: string; icon: SFSymbol; pick: Partial<
 ];
 
 /**
- * Asked once, on a fresh install: which parts to use. The others stay out
- * of the tab bar until they're turned on in Settings.
+ * Asked on a fresh install: which parts to use. The others stay out of the
+ * tab bar until they're turned on in Settings. Drawn in place of the tabs,
+ * so it's the first thing seen and can't be swiped away. Only a pick marks it
+ * answered, so closing the app first asks again next time.
  */
-export default function WelcomeScreen() {
+export function Welcome() {
   const colors = useColors();
-  // Swiped away without a pick: keep the start (Net Worth and Insights) and don't ask again.
-  useEffect(() => () => setSections({ asked: true }), []);
+  const insets = useSafeAreaInsets();
 
   const choose = (pick: Partial<Sections>) => {
     haptics.selection();
     setSections({ ...pick, asked: true });
-    router.back();
   };
 
   return (
-    <Screen title="Welcome">
+    <ScrollView
+      style={{ flex: 1, backgroundColor: colors.background }}
+      contentContainerStyle={{ paddingTop: insets.top + 48, paddingBottom: insets.bottom + 24 }}>
       <Text variant="title2" style={styles.heading}>
         What do you want to track?
       </Text>
@@ -63,7 +63,7 @@ export default function WelcomeScreen() {
           />
         ))}
       </Section>
-    </Screen>
+    </ScrollView>
   );
 }
 
