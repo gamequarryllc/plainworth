@@ -7,6 +7,7 @@ import { haptics } from '@/lib/haptics';
 import { useColors } from '@/theme';
 
 import { useScrollLock } from './screen';
+import { useInYearPager } from './year-pager';
 import { Text } from './text';
 
 export interface Bar {
@@ -269,6 +270,8 @@ export function useBarScrub(
   onSelect: ((index: number | null) => void) | undefined,
 ) {
   const lockScroll = useScrollLock();
+  // In a row of years, a sideways swipe turns to another year: only a hold starts a drag across the bars.
+  const paged = useInYearPager();
   const state = useRef({
     x: 0,
     y: 0,
@@ -328,8 +331,11 @@ export function useBarScrub(
       if (!s.locked) {
         const dx = Math.abs(e.nativeEvent.pageX - s.x);
         const dy = Math.abs(e.nativeEvent.pageY - s.y);
-        if (dx > SIDEWAYS && dx >= dy) lock();
+        if (dx > SIDEWAYS && dx >= dy && !paged) lock();
+        else if (paged && dx > SIDEWAYS) stopTimer();
         else if (dy > UPDOWN) stopTimer();
+        // Swiping to another year: the bars stay as they were until a hold.
+        if (paged) return;
       }
       const i = at(e);
       if (i !== s.current) s.moved = s.looked = true;

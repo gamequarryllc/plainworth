@@ -13,7 +13,7 @@ import { EmptyState } from "@/components/empty-state";
 import { Icon } from "@/components/icon";
 import { IncomeSources } from "@/components/income-sources";
 import { InsightCard, RankRow } from "@/components/insight-card";
-import { YearPills } from "@/components/pills";
+import { YearPager } from "@/components/year-pager";
 import {
   BiggestMoversCard,
   DebtFreeCard,
@@ -1387,7 +1387,7 @@ function monthSpan(from: Month, to: Month): string {
  * Lifestyle creep in plain dollars, one year at a time: every month's
  * spending as a bar, with the steady months before the climb faded and the
  * month it started marked, so "about $1,800 a month, then a raise, then up
- * and up" reads at a glance. A row of years picks which year.
+ * and up" reads at a glance. Swipe the chart for another year.
  */
 function CreepCard({ all }: { all: CreepMonth[] }) {
   const c = useColors();
@@ -1400,128 +1400,145 @@ function CreepCard({ all }: { all: CreepMonth[] }) {
   const years = creepYears(all);
   const [picked, setPicked] = useState<number | null>(null);
   const [at, setAt] = useState<number | null>(null);
-  // Locked, it stays on the newest year: the row of years is part of Pro.
+  // Locked, it stays on the newest year: swiping to other years is part of Pro.
   const year = shownYear(years, lock.locked ? null : picked, thisYear);
-  const months = creepYear(all, year);
-  const creep = lifestyleCreep(months);
-  if (!creep) return null;
-  const { before, lately, direction, start } = creep;
-  const inYear = year === thisYear ? "" : ` in ${year}`;
+  const shownCreep = lifestyleCreep(creepYear(all, year));
+  if (!shownCreep) return null;
 
-  const diff = lately.spent - before.spent;
-  const sentence =
-    direction === "steady" || start == null
+  const sentenceFor = (y: number) => {
+    const months = creepYear(all, y);
+    const creep = lifestyleCreep(months);
+    if (!creep) return `Nothing to compare in ${y}.`;
+    const { before, lately, direction, start } = creep;
+    const inYear = y === thisYear ? "" : ` in ${y}`;
+    const diff = lately.spent - before.spent;
+    return direction === "steady" || start == null
       ? `Steady at about ${whole(lately.spent)} a month${inYear}.`
-      : `${direction === "up" ? "Up" : "Down"} ${whole(Math.abs(diff))} a month since ${MONTHS[months[start].month - 1]}${year === thisYear ? "" : ` ${year}`}.`;
-
-  const count = months.length;
-  const selected = at != null && at < count ? months[at] : null;
+      : `${direction === "up" ? "Up" : "Down"} ${whole(Math.abs(diff))} a month since ${MONTHS[months[start].month - 1]}${y === thisYear ? "" : ` ${y}`}.`;
+  };
   const pick = (y: number) => {
     setPicked(y);
     setAt(null);
   };
-  const bars = months.map((m, i) => ({
-    value: m.spent ?? 0,
-    label: MONTHS_SHORT[m.month - 1][0],
-    faded: start != null && i < start,
-    accessibilityLabel: `${MONTHS[m.month - 1]} ${m.year}: ${m.spent == null ? "nothing entered" : `spent ${money(m.spent, { whole: true })}`}`,
-  }));
-  const stats = [
-    {
-      label: `${start == null ? "Earlier" : "Before"} · ${monthSpan(before.from, before.to)}`,
-      value: before.spent,
-      color: undefined,
-    },
-    {
-      label: `Lately · ${monthSpan(lately.from, lately.to)}`,
-      value: lately.spent,
-      color: c.bar,
-    },
-  ];
+
+  const page = (y: number) => {
+    const months = creepYear(all, y);
+    const creep = lifestyleCreep(months);
+    if (!creep) return null;
+    const { before, lately, direction, start } = creep;
+    const count = months.length;
+    const selected = y === year && at != null && at < count ? months[at] : null;
+    const bars = months.map((m, i) => ({
+      value: m.spent ?? 0,
+      label: MONTHS_SHORT[m.month - 1][0],
+      faded: start != null && i < start,
+      accessibilityLabel: `${MONTHS[m.month - 1]} ${m.year}: ${m.spent == null ? "nothing entered" : `spent ${money(m.spent, { whole: true })}`}`,
+    }));
+    const stats = [
+      {
+        label: `${start == null ? "Earlier" : "Before"} · ${monthSpan(before.from, before.to)}`,
+        value: before.spent,
+        color: undefined,
+      },
+      {
+        label: `Lately · ${monthSpan(lately.from, lately.to)}`,
+        value: lately.spent,
+        color: c.bar,
+      },
+    ];
+    return (
+      <>
+        {/* Same height either way, so the chart stays put under a dragging finger. */}
+        <View style={styles.creepTop}>
+          {selected ? (
+            <Readout
+              title={`${MONTHS[selected.month - 1]} ${selected.year}`}
+              items={
+                selected.spent == null
+                  ? [{ label: "Nothing entered", value: "" }]
+                  : [
+                      {
+                        label: "Spent",
+                        value: whole(selected.spent),
+                        color: c.bar,
+                      },
+                      ...(selected.earned
+                        ? [
+                            {
+                              label: "Earned",
+                              value: whole(selected.earned),
+                              color: c.up,
+                            },
+                          ]
+                        : []),
+                    ]
+              }
+            />
+          ) : (
+            <View style={styles.creepStats}>
+              {stats.map((x) => (
+                <View key={x.label} style={styles.creepStat}>
+                  <Text variant="footnote" color="secondary" numberOfLines={2}>
+                    {x.label}
+                  </Text>
+                  <Text
+                    variant="title3"
+                    weight="700"
+                    rounded
+                    tabular
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    style={x.color ? { color: x.color } : null}
+                  >
+                    {whole(x.value)}
+                    <Text variant="footnote" weight="500" color="secondary">
+                      {" a month"}
+                    </Text>
+                  </Text>
+                </View>
+              ))}
+            </View>
+          )}
+        </View>
+        <BarChart
+          bars={bars}
+          marker={
+            start != null
+              ? {
+                  index: start,
+                  label: direction === "up" ? "Climb starts" : "Drop starts",
+                }
+              : null
+          }
+          selected={y === year ? at : null}
+          onSelect={lock.locked || y !== year ? undefined : setAt}
+          formatTick={
+            hidden || lock.locked
+              ? undefined
+              : (v) => money(v, { compact: true, whole: true })
+          }
+          height={150}
+        />
+      </>
+    );
+  };
 
   return (
     <InsightCard
       label="Lifestyle Creep"
       sentence={lock.text(
-        sentence,
+        sentenceFor(year),
         "See when your spending started to climb, and how much more a month it is now.",
       )}
       {...lock.card}
-      note={`Each bar is what you spent that month. Lately is the year’s last three months. Counts each month once it’s over.`}
+      note={`Each bar is what you spent that month. Lately is the year’s last three months. Counts each month once it’s over. Swipe the chart for other years.`}
     >
-      {lock.locked ? null : (
-        <YearPills years={years} value={year} onChange={pick} />
-      )}
-      {/* Same height either way, so the chart stays put under a dragging finger. */}
-      <View style={styles.creepTop}>
-        {selected ? (
-          <Readout
-            title={`${MONTHS[selected.month - 1]} ${selected.year}`}
-            items={
-              selected.spent == null
-                ? [{ label: "Nothing entered", value: "" }]
-                : [
-                    {
-                      label: "Spent",
-                      value: whole(selected.spent),
-                      color: c.bar,
-                    },
-                    ...(selected.earned
-                      ? [
-                          {
-                            label: "Earned",
-                            value: whole(selected.earned),
-                            color: c.up,
-                          },
-                        ]
-                      : []),
-                  ]
-            }
-          />
-        ) : (
-          <View style={styles.creepStats}>
-            {stats.map((x) => (
-              <View key={x.label} style={styles.creepStat}>
-                <Text variant="footnote" color="secondary" numberOfLines={2}>
-                  {x.label}
-                </Text>
-                <Text
-                  variant="title3"
-                  weight="700"
-                  rounded
-                  tabular
-                  numberOfLines={1}
-                  adjustsFontSizeToFit
-                  style={x.color ? { color: x.color } : null}
-                >
-                  {whole(x.value)}
-                  <Text variant="footnote" weight="500" color="secondary">
-                    {" a month"}
-                  </Text>
-                </Text>
-              </View>
-            ))}
-          </View>
-        )}
-      </View>
-      <BarChart
-        bars={bars}
-        marker={
-          start != null
-            ? {
-                index: start,
-                label: direction === "up" ? "Climb starts" : "Drop starts",
-              }
-            : null
-        }
-        selected={at}
-        onSelect={lock.locked ? undefined : setAt}
-        formatTick={
-          hidden || lock.locked
-            ? undefined
-            : (v) => money(v, { compact: true, whole: true })
-        }
-        height={150}
+      <YearPager
+        years={years}
+        value={year}
+        onChange={pick}
+        locked={lock.locked}
+        render={page}
       />
     </InsightCard>
   );
@@ -1551,7 +1568,7 @@ function CategoryCard({ categories }: { categories: SpendCategory[] }) {
   const all = categoryMonths({ spend, spendCategories }, category.id, today);
   const perYear = categoryYears(all);
   const years = perYear.map((y) => y.year).reverse();
-  // Locked, it stays on the newest year: the row of years is part of Pro.
+  // Locked, it stays on the newest year: swiping to other years is part of Pro.
   const year = shownYear(years, lock.locked ? null : pickedYear, thisYear);
   const months = categoryYearMonths(all, year);
   const average = averageOf(months);
@@ -1580,7 +1597,6 @@ function CategoryCard({ categories }: { categories: SpendCategory[] }) {
       pathname: "/insights/category",
       params: { id: category.id },
     });
-  const selected = at != null ? months[at] : null;
   const verb = category.group === "income" ? "Earned" : "Spent";
 
   return (
@@ -1590,7 +1606,7 @@ function CategoryCard({ categories }: { categories: SpendCategory[] }) {
         sentence,
         "See how each category, like eating out or rent, changes month to month.",
       )}
-      note="Compares the year’s average month with the year before. Counts each month once it’s over."
+      note="Compares the year’s average month with the year before. Counts each month once it’s over. Swipe the chart for other years."
       {...lock.card}
     >
       <CategoryPills
@@ -1599,44 +1615,54 @@ function CategoryCard({ categories }: { categories: SpendCategory[] }) {
         onChange={pick}
         locked={lock.locked}
       />
-      {lock.locked ? null : (
-        <YearPills years={years} value={year} onChange={pickYear} />
-      )}
-      {selected ? (
-        <Readout
-          title={`${MONTHS[selected.month - 1]} ${selected.year}`}
-          items={[
-            {
-              label: verb,
-              value:
-                selected.value == null
-                  ? "Nothing entered"
-                  : whole(selected.value),
-            },
-          ]}
-        />
-      ) : (
-        <Readout
-          title={String(year)}
-          items={
-            average != null
-              ? [{ label: "Average", value: `${whole(average)}/mo` }]
-              : []
-          }
-        />
-      )}
-      <BarChart
-        bars={categoryBars(months, money)}
-        color={groupColor(category.group)}
-        average={average}
-        selected={at}
-        onSelect={lock.locked ? undefined : setAt}
-        formatTick={
-          hidden || lock.locked
-            ? undefined
-            : (v) => money(v, { compact: true, whole: true })
-        }
-        height={130}
+      <YearPager
+        years={years}
+        value={year}
+        onChange={pickYear}
+        locked={lock.locked}
+        render={(y) => {
+          const ms = categoryYearMonths(all, y);
+          const avg = averageOf(ms);
+          const sel = y === year && at != null ? ms[at] : null;
+          return (
+            <>
+              {sel ? (
+                <Readout
+                  title={`${MONTHS[sel.month - 1]} ${sel.year}`}
+                  items={[
+                    {
+                      label: verb,
+                      value:
+                        sel.value == null ? "Nothing entered" : whole(sel.value),
+                    },
+                  ]}
+                />
+              ) : (
+                <Readout
+                  title={String(y)}
+                  items={
+                    avg != null
+                      ? [{ label: "Average", value: `${whole(avg)}/mo` }]
+                      : []
+                  }
+                />
+              )}
+              <BarChart
+                bars={categoryBars(ms, money)}
+                color={groupColor(category.group)}
+                average={avg}
+                selected={y === year ? at : null}
+                onSelect={lock.locked || y !== year ? undefined : setAt}
+                formatTick={
+                  hidden || lock.locked
+                    ? undefined
+                    : (v) => money(v, { compact: true, whole: true })
+                }
+                height={130}
+              />
+            </>
+          );
+        }}
       />
       <View style={[styles.goalRow, styles.more]}>
         <GoalLink title="See Every Month" onPress={open} />
@@ -1653,7 +1679,7 @@ function IncomeCard() {
   const data = useSpendData();
   const years = incomeYears(data, today);
   const [picked, setPicked] = useState<number | null>(null);
-  // Locked, it stays on the newest year: the row of years is part of Pro.
+  // Locked, it stays on the newest year: swiping to other years is part of Pro.
   const year = shownYear(years, lock.locked ? null : picked, thisYear);
   return (
     <IncomeSources
@@ -1663,11 +1689,13 @@ function IncomeCard() {
       sentence={lock.text}
       card={lock.card}
       masked={lock.locked}
-      years={
-        lock.locked ? null : (
-          <YearPills years={years} value={year} onChange={setPicked} />
-        )
-      }
+      pager={{
+        years,
+        value: year,
+        onChange: setPicked,
+        locked: lock.locked,
+        totalsFor: (y) => categoryTotals(data, y, ["income"]),
+      }}
     />
   );
 }
@@ -1688,7 +1716,7 @@ function WhereItWentCard() {
   const thisYear = parseDateKey(today).y;
   const years = spendingYears(data, today);
   const [picked, setPicked] = useState<number | null>(null);
-  // Locked, it stays on the newest year: the row of years is part of Pro.
+  // Locked, it stays on the newest year: swiping to other years is part of Pro.
   const year = shownYear(years, lock.locked ? null : picked, thisYear);
   const sp = spendingYear(data, year, today);
   const spBefore = spendingYear(data, year - 1, today);
@@ -1698,9 +1726,6 @@ function WhereItWentCard() {
   // The year before needs spending of its own: with only income entered, everything would read as new.
   const canCompare = !!spBefore?.categories.length && sp.months >= 2 && spBefore.months >= 2;
   const when = year === thisYear ? "this year" : `in ${year}`;
-  const lastYearMonthly = new Map(
-    spBefore?.categories.map((x) => [x.category.id, x.monthly]) ?? [],
-  );
   return (
     <InsightCard
       label="Where It Went"
@@ -1721,40 +1746,54 @@ function WhereItWentCard() {
       }
       {...lock.card}
     >
-      {lock.locked ? null : (
-        <YearPills years={years} value={year} onChange={setPicked} />
-      )}
-      {sp.categories.slice(0, 5).map((x) => {
-        const change = canCompare
-          ? x.monthly - (lastYearMonthly.get(x.category.id) ?? 0)
-          : null;
-        return (
-          <RankRow
-            key={x.category.id}
-            title={x.category.name}
-            value={`${whole(x.monthly)}/mo`}
-            share={x.share / top.share}
-            color={c.bar}
-            note={
-              lock.locked
-                ? MASK
-                : change == null
-                  ? formatPercent(x.share)
-                  : roundsToZero(change)
-                    ? `Same as ${year - 1}`
-                    : `${signed(change)} vs ${year - 1}`
-            }
-            // Spending more is the bad direction.
-            noteColor={
-              lock.locked || change == null || roundsToZero(change)
-                ? "secondary"
-                : change > 0
-                  ? "down"
-                  : "up"
-            }
-          />
-        );
-      })}
+      <YearPager
+        years={years}
+        value={year}
+        onChange={setPicked}
+        locked={lock.locked}
+        render={(y) => {
+          const cur = spendingYear(data, y, today);
+          const prev = spendingYear(data, y - 1, today);
+          const first = cur?.categories[0];
+          if (!cur || !first) return null;
+          const compares =
+            !!prev?.categories.length && cur.months >= 2 && prev.months >= 2;
+          const before = new Map(
+            prev?.categories.map((x) => [x.category.id, x.monthly]) ?? [],
+          );
+          return cur.categories.slice(0, 5).map((x) => {
+            const change = compares
+              ? x.monthly - (before.get(x.category.id) ?? 0)
+              : null;
+            return (
+              <RankRow
+                key={x.category.id}
+                title={x.category.name}
+                value={`${whole(x.monthly)}/mo`}
+                share={x.share / first.share}
+                color={c.bar}
+                note={
+                  lock.locked
+                    ? MASK
+                    : change == null
+                      ? formatPercent(x.share)
+                      : roundsToZero(change)
+                        ? `Same as ${y - 1}`
+                        : `${signed(change)} vs ${y - 1}`
+                }
+                // Spending more is the bad direction.
+                noteColor={
+                  lock.locked || change == null || roundsToZero(change)
+                    ? "secondary"
+                    : change > 0
+                      ? "down"
+                      : "up"
+                }
+              />
+            );
+          });
+        }}
+      />
     </InsightCard>
   );
 }
