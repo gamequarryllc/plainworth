@@ -42,9 +42,9 @@ export function changeYear(history: NetWorthMonth[], year: number): ChangeYear {
   };
 }
 
-/** Round numbers worth marking, in dollars: closer together while they're small. */
+/** The standard round numbers worth marking, in dollars: closer together while they're small. */
 const MILESTONE_DOLLARS = [
-  1_000, 5_000, 10_000, 25_000, 50_000, 100_000, 150_000, 200_000, 250_000, 300_000, 400_000, 500_000, 750_000,
+  1_000, 10_000, 25_000, 50_000, 100_000, 150_000, 200_000, 250_000, 300_000, 400_000, 500_000, 750_000,
   1_000_000, 1_250_000, 1_500_000, 2_000_000, 2_500_000, 3_000_000, 4_000_000, 5_000_000, 7_500_000, 10_000_000,
   15_000_000, 20_000_000, 25_000_000, 50_000_000, 100_000_000,
 ];
@@ -60,6 +60,8 @@ export interface Milestone {
 export interface Milestones {
   /** Where net worth stood in the first month: milestones already passed then weren't reached here. */
   start: { amount: Cents; month: Month };
+  /** Milestones net worth was already at or above in the first month, smallest first (when isn't known). */
+  earlier: Cents[];
   /** Milestones reached since, oldest first: the first month that ended at or above each. */
   reached: Milestone[];
   /** The next one up from the highest net worth so far. */
@@ -79,6 +81,7 @@ export function milestones(history: NetWorthMonth[], perMonth: Cents | null): Mi
   if (!history.length) return null;
   const first = history[0];
   const start = { amount: first.end, month: { year: first.year, month: first.month } };
+  const earlier = MILESTONES.filter((a) => a <= first.end);
   const reached: Milestone[] = [];
   let high = first.end;
   let prev: Month = start.month;
@@ -104,7 +107,7 @@ export function milestones(history: NetWorthMonth[], perMonth: Cents | null): Mi
       month: months != null && months <= 600 ? shift({ year: current.year, month: current.month }, Math.max(months, 1)) : null,
     };
   }
-  return { start, reached, next };
+  return { start, earlier, reached, next };
 }
 
 /** "10 mo", "1 yr", "2 yr 4 mo". */
