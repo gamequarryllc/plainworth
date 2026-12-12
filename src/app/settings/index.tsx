@@ -31,6 +31,7 @@ import { allProfiles, eraseEverything, restoreBackup } from '@/store/profiles';
 import { openPaywall, restorePurchases, setTestFree, setTestPro, useProStore } from '@/store/pro';
 import { markReminderOffered, resetReminderOffer } from '@/store/reminder-offer';
 import { resetSample, setPreviewing } from '@/store/sample-hidden';
+import { showWhatsNew } from '@/store/whats-new';
 import { resetSectionsQuestion, setSections, showSectionsWithData, useSections, useShown } from '@/store/sections';
 import { useSync } from '@/store/sync';
 import { loadTestProfile, TEST_SETS } from '@/store/test-data';
@@ -323,6 +324,15 @@ export default function SettingsScreen() {
             onPress={() => {
               if (router.canDismiss()) router.dismissAll();
               resetSectionsQuestion();
+            }}
+          />
+          <Row
+            title="Show What’s New"
+            titleColor="tint"
+            chevron={false}
+            onPress={() => {
+              if (router.canDismiss()) router.dismissAll();
+              showWhatsNew();
             }}
           />
         </Section>

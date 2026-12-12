@@ -44,6 +44,7 @@ export default function CategoryScreen() {
 
   return (
     <Screen
+      collapse
       title={category.name}
       right={[
         {

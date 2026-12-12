@@ -133,7 +133,7 @@ export function Welcome({
                     ))}
                   </Glimpse>
                 </View>
-                <Caption title="Your whole net worth" text="Every account and debt in one number. Free, private, no bank login." />
+                <Caption title="Better than a spreadsheet" text="Type in your balances and see your whole net worth, made for it. Free, private, no bank login." />
               </View>
 
               {/* 2 · Spending */}

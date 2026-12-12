@@ -25,6 +25,8 @@ const MATERIAL: Partial<Record<SFSymbol, MaterialName>> = {
   trash: 'delete',
   pencil: 'edit',
   flag: 'flag',
+  'flag.checkered': 'sports_score',
+  'switch.2': 'toggle_on',
   'square.and.pencil': 'edit_square',
   'arrow.clockwise': 'refresh',
   'arrow.up.arrow.down': 'swap_vert',
