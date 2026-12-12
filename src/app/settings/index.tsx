@@ -17,7 +17,7 @@ import { choose, confirm, notify } from '@/lib/dialogs';
 import { FEEDBACK_EMAIL, feedbackMailto } from '@/lib/feedback';
 import { haptics } from '@/lib/haptics';
 import { CURRENCIES } from '@/lib/money';
-import { cleanName, NAME_MAX, netWorthTitle, possessive } from '@/lib/name';
+import { cleanName, NAME_MAX, netWorthLabel } from '@/lib/name';
 import { profileLabel, PROFILE_MAX } from '@/lib/profiles';
 import { askForReminders, reminderPermission, type ReminderPermission } from '@/lib/notifications';
 import { pickTextFile } from '@/lib/pick-file';
@@ -585,13 +585,9 @@ function YourName({ profiles }: { profiles: ReactNode }) {
 }
 
 function nameFooter(raw: string): string {
-  const name = cleanName(raw);
-  if (!name) return 'Add your name to make the Net Worth title yours, like “Sam’s Net Worth”.';
-  const title = netWorthTitle(name);
-  const full = `${possessive(name)} Net Worth`;
-  if (title === full) return `Net Worth shows as “${title}”, and so do images you share.`;
-  if (title !== 'Net Worth') return `Net Worth shows as “${title}”, since the full name doesn’t fit on one line.`;
-  return `“${full}” is too long for the top of Net Worth, so it stays “Net Worth” there. A shorter name or a nickname will fit.`;
+  const label = netWorthLabel(raw);
+  if (!label) return 'Add your name to show a line like “Sam’s Net Worth” above your balance.';
+  return `“${label}” shows above your balance on Net Worth, and on images you share.`;
 }
 
 const styles = StyleSheet.create({

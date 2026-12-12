@@ -38,6 +38,11 @@ on:
         required: false
         type: string
         default: ""
+      only:
+        description: "ui-review only: screens to photograph, like nw,settings (blank = every screen)"
+        required: false
+        type: string
+        default: ""
   pull_request:
     paths:
       - ".github/workflows/ios.yml"
@@ -175,6 +180,7 @@ jobs:
         env:
           WORK: ${{ runner.temp }}/review-work
           EXPO_NO_TELEMETRY: "1"
+          REVIEW_ONLY: ${{ inputs.only }}
         run: bash tools/ui_review.sh "$RUNNER_TEMP/review"
 
       - name: Keep them on the run

@@ -189,9 +189,11 @@ function LargeTitle({ title, left, right }: { title: string; left?: HeaderItem[]
         {left?.length ? <InlineHeaderButtons items={left} /> : <View />}
         {right?.length ? <InlineHeaderButtons items={right} /> : null}
       </View>
-      <Text variant="largeTitle" numberOfLines={1}>
-        {title}
-      </Text>
+      {title ? (
+        <Text variant="largeTitle" numberOfLines={1}>
+          {title}
+        </Text>
+      ) : null}
     </View>
   );
 }

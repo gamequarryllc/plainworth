@@ -15,7 +15,8 @@ export default function NetWorthLayout() {
           {children}
         </SampleScreen>
       )}>
-      <Stack.Screen name="index" options={{ title: 'Net Worth', headerLargeTitleEnabled: true }} />
+      {/* No title on the bar: the tab says Net Worth, and the balance sits right under the buttons. */}
+      <Stack.Screen name="index" options={{ title: 'Net Worth', headerTitle: '', headerLargeTitleEnabled: false }} />
     </Stack>
   );
 }
