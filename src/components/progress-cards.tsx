@@ -230,7 +230,6 @@ export function MilestonesCard({ lock }: { lock: Lock }) {
   const ms = milestones(history, pace?.perMonth ?? null);
   if (!ms) return null;
   const short = (cents: number) => money(cents, { whole: true, compact: true });
-  const recent = ms.reached.slice(-4);
   const last = ms.reached[ms.reached.length - 1];
   const before = ms.reached[ms.reached.length - 2];
 
@@ -245,13 +244,17 @@ export function MilestonesCard({ lock }: { lock: Lock }) {
     sentence = `${short(ms.start.amount)} and counting.`;
   }
 
+  // The standard ladder ($1K, $10K, $25K...): the ones already passed before the first month
+  // (month unknown), then the ones reached since. Only the last 4 show, so a big net worth
+  // starts higher up the ladder instead of filling the screen.
   const rows: { amount: string; when: string; note: string; done: boolean; line: boolean }[] = [];
-  if (ms.reached.length < 4) {
-    rows.push({ amount: short(ms.start.amount), when: shortName(ms.start.month), note: 'Start', done: true, line: false });
+  for (const amount of ms.earlier) {
+    rows.push({ amount: short(amount), when: `By ${shortName(ms.start.month)}`, note: '', done: true, line: true });
   }
-  for (const r of recent) {
+  for (const r of ms.reached) {
     rows.push({ amount: short(r.amount), when: shortName(r.month), note: formatTook(r.took), done: true, line: true });
   }
+  rows.splice(0, Math.max(0, rows.length - 4));
   if (rows.length) rows[0].line = false;
   if (ms.next) {
     rows.push({
@@ -267,7 +270,7 @@ export function MilestonesCard({ lock }: { lock: Lock }) {
     <InsightCard
       label="Milestones"
       sentence={lock.text(sentence, 'See when you passed each milestone and how long each one took.')}
-      note="The first month your net worth ended at or above each amount, and the time since the one before. The next one’s date assumes your pace over the last 12 months."
+      note="The first month your net worth ended at or above each amount, and the time since the one before. Amounts you were already past when you started tracking show “By” your first month. The next one’s date assumes your pace over the last 12 months."
       {...lock.card}>
       <View style={styles.timeline}>
         {rows.map((r, i) => (

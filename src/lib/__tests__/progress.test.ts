@@ -61,16 +61,16 @@ test('changeYear: months of a year, averaged over the finished ones', () => {
   assert.equal(y.average, 6_000_00);
 });
 
-test('milestones: only those passed after the first month, with how long each took', () => {
+test('milestones: the standard ladder, with when and how long each took', () => {
   const history = netWorthHistory(data, today);
   const m = milestones(history, 5_000_00)!;
   // Started at $2K (8K - 6K) in October 2025.
   assert.equal(m.start.amount, 2_000_00);
+  assert.deepEqual(m.earlier, [1_000_00]);
   assert.deepEqual(
     m.reached.map((r) => [r.amount / 100, `${r.month.year}-${r.month.month}`, r.took]),
     [
-      [5_000, '2025-11', 1],
-      [10_000, '2025-12', 1],
+      [10_000, '2025-12', 2],
       [25_000, '2026-1', 1],
       [50_000, '2026-2', 1],
     ],
@@ -81,6 +81,15 @@ test('milestones: only those passed after the first month, with how long each to
   assert.deepEqual(m.next?.month, { year: 2026, month: 9 });
   assert.equal(milestones(history, null)!.next?.month, null);
   assert.equal(milestones([], 1)?.reached, undefined);
+  // Started at $164K: $1K-$150K already passed, $200K next.
+  const big = milestones([{ year: 2026, month: 11, end: 164_000_00 } as (typeof history)[number]], null)!;
+  assert.deepEqual(big.earlier.map((a) => a / 100), [1_000, 10_000, 25_000, 50_000, 100_000, 150_000]);
+  assert.deepEqual(big.reached, []);
+  assert.equal(big.next?.amount, 200_000_00);
+  // Below zero: nothing passed yet, $1K next.
+  const neg = milestones([{ year: 2026, month: 11, end: -5_000_00 } as (typeof history)[number]], null)!;
+  assert.deepEqual(neg.earlier, []);
+  assert.equal(neg.next?.amount, 1_000_00);
 });
 
 test('formatTook', () => {
