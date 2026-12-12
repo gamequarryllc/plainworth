@@ -77,7 +77,11 @@ links+=(
   "settings-2|plainworth:///settings?y=1100"
   "goal|plainworth:///goal"
   "fund|plainworth:///emergency-fund"
-  "welcome|plainworth:///welcome"
+  "welcome-0|plainworth:///?welcome=0"
+  "welcome-1|plainworth:///?welcome=1"
+  "welcome-2|plainworth:///?welcome=2"
+  "welcome-3|plainworth:///?welcome=3"
+  "welcome-3-picked|plainworth:///?welcome=3&pick=1"
   "share|plainworth:///share"
   "export|plainworth:///export"
 )
