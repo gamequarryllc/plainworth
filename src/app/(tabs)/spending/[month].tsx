@@ -113,6 +113,7 @@ export default function MonthScreen() {
   return (
     <Screen
       form
+      collapse
       title={formatMonth(month)}
       right={[
         { label: 'Previous Month', icon: 'chevron.up', onPress: () => go(-1) },
