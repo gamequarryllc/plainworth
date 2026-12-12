@@ -57,7 +57,8 @@ export function Welcome({
   const catColors = useCategoryColors();
   const inner = width - layout.margin * 2;
   // Smaller iPhones get shorter charts on the Pro page so all three fit.
-  const proChart = height > 0 && height < 620 ? 56 : 84;
+  const small = height > 0 && height < 620;
+  const proChart = small ? 40 : 84;
 
   const goTo = (p: number) => {
     pager.current?.scrollTo({ x: p * width, animated: true });
@@ -185,7 +186,7 @@ export function Welcome({
               {/* 3 · Pro: two Net Worth charts and one Spending chart from Insights */}
               <View style={[styles.page, pageStyle]}>
                 <View style={styles.visual} pointerEvents="none">
-                  <Glimpse c={c} tight>
+                  <Glimpse c={c} tight small={small}>
                     <Text variant="footnote" color="secondary" weight="600">
                       Where You’re Headed
                     </Text>
@@ -203,7 +204,7 @@ export function Welcome({
                       />
                     </View>
                   </Glimpse>
-                  <Glimpse c={c} tight>
+                  <Glimpse c={c} tight small={small}>
                     <Text variant="footnote" color="secondary" weight="600">
                       Distribution Over Time
                     </Text>
@@ -219,7 +220,7 @@ export function Welcome({
                       />
                     </View>
                   </Glimpse>
-                  <Glimpse c={c} tight>
+                  <Glimpse c={c} tight small={small}>
                     <Text variant="footnote" color="secondary" weight="600">
                       Spending: This Year vs Last Year
                     </Text>
@@ -361,8 +362,10 @@ function Explore({ c, spendingOnly }: { c: Colors; spendingOnly: boolean }) {
 }
 
 /** A piece of the app, framed like a card. */
-function Glimpse({ c, tight, children }: { c: Colors; tight?: boolean; children: ReactNode }) {
-  return <View style={[styles.glimpse, tight && styles.tight, { backgroundColor: c.card }]}>{children}</View>;
+function Glimpse({ c, tight, small, children }: { c: Colors; tight?: boolean; small?: boolean; children: ReactNode }) {
+  return (
+    <View style={[styles.glimpse, tight && styles.tight, small && styles.smaller, { backgroundColor: c.card }]}>{children}</View>
+  );
 }
 
 function Caption({ title, text }: { title: string; text: string }) {
@@ -560,6 +563,7 @@ const styles = StyleSheet.create({
   visual: { flex: 1, justifyContent: 'center' },
   glimpse: { borderRadius: 24, padding: 18, overflow: 'hidden' },
   tight: { padding: 14, borderRadius: 20, marginBottom: 10 },
+  smaller: { paddingVertical: 10, marginBottom: 8 },
   hero: { fontSize: 34, lineHeight: 41, fontWeight: '700' },
   pair: { flexDirection: 'row', gap: 28, marginTop: 6, marginBottom: 4 },
   bleed: { marginTop: 10, marginHorizontal: -18 },

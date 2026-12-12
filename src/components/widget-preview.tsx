@@ -94,7 +94,7 @@ function Cap({ P, scale, text, color = P.secondary }: { P: Palette; scale: numbe
 function Amt({ P, scale, text, size, color = P.text }: { P: Palette; scale: number; text: string; size: number; color?: string }) {
   return (
     <Text
-      style={{ fontSize: size * scale, fontWeight: '700', letterSpacing: -0.5, color }}
+      style={{ fontSize: size * scale, lineHeight: size * scale * 1.2, fontWeight: '700', letterSpacing: -0.5, color }}
       numberOfLines={1}
       adjustsFontSizeToFit
       maxFontSizeMultiplier={1}>
@@ -121,7 +121,7 @@ function Line({ xs, ys, color, width }: { xs: number[]; ys: number[]; color: str
 
 const styles = StyleSheet.create({
   box: { overflow: 'hidden' },
-  row: { flexDirection: 'row', alignItems: 'baseline' },
+  row: { flexDirection: 'row', alignItems: 'center' },
   split: { flexDirection: 'row', justifyContent: 'space-between' },
   bar: { borderRadius: 999, overflow: 'hidden' },
 });
