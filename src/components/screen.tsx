@@ -1,23 +1,23 @@
 import { Stack, useGlobalSearchParams, useNavigation } from 'expo-router';
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import {
   Keyboard,
   LayoutAnimation,
   Platform,
   RefreshControl,
-  ScrollView,
   StyleSheet,
   TextInput,
   View,
-  type NativeScrollEvent,
-  type NativeSyntheticEvent,
+  type HostInstance,
   type ScrollViewInstance,
 } from 'react-native';
+import Animated, { LayoutAnimationConfig, useAnimatedRef, useScrollOffset, useSharedValue, type SharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { STORE_SHOTS } from '@/lib/store-shots';
 import { layout, useColors } from '@/theme';
 
+import { CollapseContext, CompactTitle, createHeroStore, restingInset, type Collapse } from './collapse';
 import { HeaderActions, InlineHeaderButtons, type HeaderItem } from './header-actions';
 import { isGroup, type MenuItem } from './header-actions.types';
 import { SampleStrip, useSampleGuard, useSamplePage } from './sample';
@@ -37,6 +37,12 @@ interface ScreenProps {
   form?: boolean;
   /** Open scrolled to the bottom (App Store screenshot builds). */
   atEnd?: boolean;
+  /**
+   * The page's big number moves into the navigation bar as it scrolls away.
+   * A string names the page above the number when there's no title (Net Worth).
+   * Not for pages with a native large title, which collapses by itself.
+   */
+  collapse?: boolean | string;
 }
 
 const isWeb = Platform.OS === 'web';
@@ -51,7 +57,7 @@ export function useScrollLock() {
   return useContext(ScrollLock);
 }
 
-export function Screen({ title, large, left, right: rightItems, children, scroll = true, onRefresh, form, atEnd }: ScreenProps) {
+export function Screen({ title, large, left, right: rightItems, children, scroll = true, onRefresh, form, atEnd, collapse }: ScreenProps) {
   const c = useColors();
   // A page opened from a sample page says so at the top, and its menus
   // (Edit, Add and the like) ask to start with real numbers instead.
@@ -65,9 +71,26 @@ export function Screen({ title, large, left, right: rightItems, children, scroll
     : rightItems;
   const [refreshing, setRefreshing] = useState(false);
   const [locked, setLocked] = useState(false);
-  const scrollRef = useRef<ScrollViewInstance>(null);
-  const scrollY = useRef(0);
+  const scrollRef = useAnimatedRef<Animated.ScrollView>();
+  const insets = useSafeAreaInsets();
+  const inset = restingInset(insets.top);
+  // Starts where iOS rests the page (under the bar), so nothing looks scrolled before the first scroll event.
+  const scrollY = useScrollOffset(scrollRef, useSharedValue(-inset));
   const keyboardRoom = useKeyboardRoom(!!form && scroll, scrollRef, scrollY);
+  const collapsing = !!collapse && scroll && !isWeb;
+  const heroTop = useSharedValue(0);
+  const heroBottom = useSharedValue(0);
+  const contentRef = useRef<HostInstance>(null);
+  const store = useMemo(() => createHeroStore(), []);
+  const collapseValue = useMemo<Collapse | null>(
+    () => (collapsing ? { offset: scrollY, inset, heroTop, heroBottom, contentRef, store } : null),
+    [collapsing, scrollY, inset, heroTop, heroBottom, store],
+  );
+  const label = typeof collapse === 'string' ? collapse : undefined;
+  const headerTitle = useCallback(
+    () => (collapseValue ? <CompactTitle collapse={collapseValue} title={title} label={label} /> : null),
+    [collapseValue, title, label],
+  );
   const refresh = async () => {
     if (!onRefresh) return;
     setRefreshing(true);
@@ -82,7 +105,7 @@ export function Screen({ title, large, left, right: rightItems, children, scroll
     if (!atEnd) return;
     const t = setTimeout(() => scrollRef.current?.scrollToEnd({ animated: false }), 400);
     return () => clearTimeout(t);
-  }, [atEnd]);
+  }, [atEnd, scrollRef]);
   // Screenshot builds only (tools/ui_review.sh): a `y` link parameter scrolls
   // the screen down that far, so a script can photograph every part of it.
   const shotY = useGlobalSearchParams<{ y?: string }>().y;
@@ -90,19 +113,23 @@ export function Screen({ title, large, left, right: rightItems, children, scroll
     if (!STORE_SHOTS || shotY == null) return;
     const t = setTimeout(() => scrollRef.current?.scrollTo({ y: Number(shotY) || 0, animated: false }), 600);
     return () => clearTimeout(t);
-  }, [shotY]);
-  const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
-    scrollY.current = e.nativeEvent.contentOffset.y;
-  };
+  }, [shotY, scrollRef]);
   // The browser preview has no native large titles, so draw one in the content.
   const inlineTitle = isWeb && large;
   return (
     <>
-      <Stack.Screen options={{ ...(title != null ? { title } : null), ...(inlineTitle ? { headerShown: false } : null) }} />
+      <Stack.Screen
+        options={{
+          ...(title != null ? { title } : null),
+          ...(inlineTitle ? { headerShown: false } : null),
+          ...(collapseValue ? { headerTitle } : null),
+        }}
+      />
       {!inlineTitle ? <HeaderActions left={left} right={right} /> : null}
       {scroll ? (
         <ScrollLock.Provider value={setLocked}>
-          <ScrollView
+          <CollapseContext.Provider value={collapseValue}>
+          <Animated.ScrollView
             ref={scrollRef}
             scrollEnabled={!locked}
             style={{ flex: 1, backgroundColor: c.background }}
@@ -112,17 +139,22 @@ export function Screen({ title, large, left, right: rightItems, children, scroll
             // title bar when the keyboard opens, so forms make room themselves.
             automaticallyAdjustKeyboardInsets={false}
             scrollToOverflowEnabled={form}
-            onScroll={form ? onScroll : undefined}
             onContentSizeChange={atEnd ? () => scrollRef.current?.scrollToEnd({ animated: false }) : undefined}
-            scrollEventThrottle={form ? 16 : undefined}
+            scrollEventThrottle={16}
             keyboardDismissMode="interactive"
             keyboardShouldPersistTaps="handled"
             refreshControl={onRefresh ? <RefreshControl refreshing={refreshing} onRefresh={refresh} /> : undefined}>
-            {inlineTitle ? <LargeTitle title={title ?? ''} left={left} right={right} /> : null}
-            {sample ? <SampleStrip /> : null}
-            {children}
+            <View ref={contentRef} collapsable={false}>
+              {/* Rows added or removed later slide and fade in place; the first draw just appears. */}
+              <LayoutAnimationConfig skipEntering>
+                {inlineTitle ? <LargeTitle title={title ?? ''} left={left} right={right} /> : null}
+                {sample ? <SampleStrip /> : null}
+                {children}
+              </LayoutAnimationConfig>
+            </View>
             {keyboardRoom > 0 ? <View style={{ height: keyboardRoom }} /> : null}
-          </ScrollView>
+          </Animated.ScrollView>
+          </CollapseContext.Provider>
         </ScrollLock.Provider>
       ) : (
         <View style={{ flex: 1, backgroundColor: c.background }}>
@@ -142,7 +174,7 @@ export function Screen({ title, large, left, right: rightItems, children, scroll
 function useKeyboardRoom(
   enabled: boolean,
   scrollRef: RefObject<ScrollViewInstance | null>,
-  scrollY: RefObject<number>,
+  scrollY: SharedValue<number>,
 ): number {
   const navigation = useNavigation();
   const insets = useSafeAreaInsets();
@@ -161,7 +193,7 @@ function useKeyboardRoom(
         const input = TextInput.State.currentlyFocusedInput();
         input?.measureInWindow((_x, y, _width, height) => {
           const covered = y + height + 16 - e.endCoordinates.screenY;
-          if (covered > 0) scrollRef.current?.scrollTo({ y: scrollY.current + covered, animated: true });
+          if (covered > 0) scrollRef.current?.scrollTo({ y: scrollY.get() + covered, animated: true });
         });
       }),
       Keyboard.addListener('keyboardWillHide', (e) => {
