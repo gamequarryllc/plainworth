@@ -110,7 +110,9 @@ export function Screen({ title, large, left, right: rightItems, children, scroll
   // the screen down that far, so a script can photograph every part of it.
   const shotY = useGlobalSearchParams<{ y?: string }>().y;
   useEffect(() => {
-    if (!STORE_SHOTS || shotY == null) return;
+    // y=0 leaves a freshly opened screen at rest: scrolling to 0 would put the
+    // top of the page under the bar, since iOS rests it below the bar.
+    if (!STORE_SHOTS || shotY == null || !Number(shotY)) return;
     const t = setTimeout(() => scrollRef.current?.scrollTo({ y: Number(shotY) || 0, animated: false }), 600);
     return () => clearTimeout(t);
   }, [shotY, scrollRef]);
