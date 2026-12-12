@@ -99,6 +99,7 @@ export default function AccountScreen() {
 
   return (
     <Screen
+      collapse
       title={account.name}
       right={[
         {

@@ -14,6 +14,8 @@ import {
   type ViewStyle,
 } from "react-native";
 
+import Animated, { FadeIn, FadeOut, LinearTransition } from "react-native-reanimated";
+
 import { layout, useColors } from "@/theme";
 
 import { Icon } from "./icon";
@@ -43,6 +45,9 @@ interface SectionProps {
 const CardRowContext = createContext(false);
 const CARD_INSET = 10;
 const CARD_PADDING = 12;
+const CARD_MOVE = LinearTransition.springify().dampingRatio(1).duration(380);
+const CARD_IN = FadeIn.duration(220);
+const CARD_OUT = FadeOut.duration(140);
 
 /** A grouped list section, edge to edge with hairlines above and below, like iOS's plain grouped tables. */
 export function Section({
@@ -90,13 +95,17 @@ export function Section({
       {rows.length > 0 && cards ? (
         <CardRowContext.Provider value>
           <View style={styles.cards}>
+            {/* When the sort or grouping changes, each box glides to its new place. */}
             {rows.map((row, i) => (
-              <View
+              <Animated.View
                 key={(isValidElement(row) && row.key) || i}
+                layout={CARD_MOVE}
+                entering={CARD_IN}
+                exiting={CARD_OUT}
                 style={[styles.rowCard, { backgroundColor: c.card }]}
               >
                 {row}
-              </View>
+              </Animated.View>
             ))}
           </View>
         </CardRowContext.Provider>
