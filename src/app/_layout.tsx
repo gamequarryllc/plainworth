@@ -103,6 +103,7 @@ export default function RootLayout() {
           <Stack.Screen name="spending-goal" options={modal} />
           <Stack.Screen name="emergency-fund" options={modal} />
           <Stack.Screen name="import" options={modal} />
+          <Stack.Screen name="welcome-preview" options={{ presentation: 'fullScreenModal', headerShown: false }} />
         </Stack>
         <LockGate />
         <StatusBar style="auto" />
