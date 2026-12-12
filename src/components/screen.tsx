@@ -19,7 +19,7 @@ import { HeaderHeightContext } from 'expo-router/react-navigation';
 import { STORE_SHOTS } from '@/lib/store-shots';
 import { layout, useColors } from '@/theme';
 
-import { CollapseContext, type Collapse } from './collapse';
+import { CollapseContext, PageScrollContext, type Collapse, type PageScroll } from './collapse';
 import { HeaderActions, InlineHeaderButtons, type HeaderItem } from './header-actions';
 import { isGroup, type MenuItem } from './header-actions.types';
 import { SampleStrip, useSampleGuard, useSamplePage } from './sample';
@@ -94,6 +94,10 @@ export function Screen({ title, large, left, right: rightItems, children, scroll
     () => (collapsing ? { offset: scrollY, inset, contentRef } : null),
     [collapsing, scrollY, inset],
   );
+  const pageScroll = useMemo<PageScroll>(
+    () => ({ offset: scrollY, scrollRef: scrollRef as unknown as RefObject<ScrollViewInstance | null> }),
+    [scrollY, scrollRef],
+  );
   const refresh = async () => {
     if (!onRefresh) return;
     setRefreshing(true);
@@ -133,6 +137,7 @@ export function Screen({ title, large, left, right: rightItems, children, scroll
       {scroll ? (
         <ScrollLock.Provider value={setLocked}>
           <CollapseContext.Provider value={collapseValue}>
+          <PageScrollContext.Provider value={pageScroll}>
           <Animated.ScrollView
             ref={scrollRef}
             scrollEnabled={!locked}
@@ -159,6 +164,7 @@ export function Screen({ title, large, left, right: rightItems, children, scroll
             </View>
             {keyboardRoom > 0 ? <View style={{ height: keyboardRoom }} /> : null}
           </Animated.ScrollView>
+          </PageScrollContext.Provider>
           </CollapseContext.Provider>
         </ScrollLock.Provider>
       ) : (

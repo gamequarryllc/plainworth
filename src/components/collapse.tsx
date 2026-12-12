@@ -1,5 +1,5 @@
 import { createContext, useContext, type RefObject } from 'react';
-import type { HostInstance } from 'react-native';
+import type { HostInstance, ScrollViewInstance } from 'react-native';
 import type { SharedValue } from 'react-native-reanimated';
 
 /**
@@ -21,4 +21,16 @@ export const CollapseContext = createContext<Collapse | null>(null);
 
 export function useCollapse(): Collapse | null {
   return useContext(CollapseContext);
+}
+
+/** The page's scroll position and its scroll view, for something that pins itself, like Insights' Net Worth / Spending switch. */
+export interface PageScroll {
+  offset: SharedValue<number>;
+  scrollRef: RefObject<ScrollViewInstance | null>;
+}
+
+export const PageScrollContext = createContext<PageScroll | null>(null);
+
+export function usePageScroll(): PageScroll | null {
+  return useContext(PageScrollContext);
 }

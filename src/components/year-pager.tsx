@@ -12,10 +12,15 @@ import {
   type ViewStyle,
 } from 'react-native';
 
+import Reanimated, { FadeIn } from 'react-native-reanimated';
+
 import { haptics } from '@/lib/haptics';
 import { layout, useColors } from '@/theme';
 
 import { Text } from './text';
+
+/** How wide the gridline labels beside a pager of bare charts are (BarAxis, ChangeAxis). */
+export const AXIS_WIDTH = 44;
 
 const InPager = createContext(false);
 
@@ -40,6 +45,7 @@ export function YearPager({
   locked,
   bleed = layout.margin,
   dots = 'bottom',
+  axis,
   style,
 }: {
   /** Newest first, as the year lists in insights.ts come. */
@@ -52,6 +58,11 @@ export function YearPager({
   bleed?: number;
   /** Where the dots go: under a card's content, or over a long page's. */
   dots?: 'top' | 'bottom';
+  /**
+   * Gridline labels (a BarAxis or ChangeAxis) that stay put on the right while
+   * the years slide under them, so the bars read as one long chart.
+   */
+  axis?: ReactNode;
   style?: StyleProp<ViewStyle>;
 }) {
   const c = useColors();
@@ -65,7 +76,11 @@ export function YearPager({
 
   // Oldest on the left, so the newest is where it opens and history is a swipe right.
   const pages = [...years].reverse();
-  const page = width + bleed * 2;
+  // With an axis the years butt up against each other between the content's
+  // left edge and the axis, so the gridlines run on unbroken; without one,
+  // each page runs to the card's edges on both sides.
+  const edge = axis ? 0 : bleed;
+  const page = axis ? width - AXIS_WIDTH : width + bleed * 2;
   const index = Math.max(0, pages.indexOf(value));
 
   // Back on the right page when the years change under it (a new year of data) or it's laid out again.
@@ -82,7 +97,20 @@ export function YearPager({
     [],
   );
 
-  if (years.length < 2 || locked) return <View style={style}>{render(value)}</View>;
+  if (years.length < 2 || locked) {
+    return (
+      <View style={style}>
+        {axis ? (
+          <View style={styles.row}>
+            <View style={styles.grow}>{render(value)}</View>
+            {axis}
+          </View>
+        ) : (
+          render(value)
+        )}
+      </View>
+    );
+  }
 
   const onLayout = (e: LayoutChangeEvent) => setWidth(e.nativeEvent.layout.width);
   const show = (on: boolean) => {
@@ -135,48 +163,58 @@ export function YearPager({
         </>
       ) : null}
       {width === 0 ? (
-        render(value)
+        <View style={axis ? styles.row : null}>
+          <View style={styles.grow}>{render(value)}</View>
+          {axis}
+        </View>
       ) : (
-        <View>
-          <ScrollView
-            ref={scroller}
-            horizontal
-            pagingEnabled
-            showsHorizontalScrollIndicator={false}
-            style={{ marginHorizontal: -bleed }}
-            contentOffset={{ x: index * page, y: 0 }}
-            scrollEventThrottle={16}
-            onScroll={onScroll}
-            onScrollBeginDrag={() => {
-              dragging.current = true;
-              setSliding(shown.current);
-              show(true);
-            }}
-            onScrollEndDrag={() => {
-              // A flick goes on to settle; a slow drag that stops on a page is done here.
-              hide.current = setTimeout(settle, 400);
-            }}
-            onMomentumScrollBegin={() => {
-              if (hide.current) clearTimeout(hide.current);
-              hide.current = null;
-            }}
-            onMomentumScrollEnd={settle}
-            accessibilityLabel={`${value}. Swipe for other years.`}>
-            {pages.map((y) => (
-              <View key={y} style={{ width: page, paddingHorizontal: bleed }} accessibilityElementsHidden={y !== value}>
-                <InPager.Provider value>{render(y)}</InPager.Provider>
-              </View>
-            ))}
-          </ScrollView>
-          {sliding != null ? (
-            <Animated.View style={[styles.badgeWrap, { opacity: fade }]} pointerEvents="none">
-              <View style={[styles.badge, { backgroundColor: c.fillStrong }]}>
-                <Text variant="title3" weight="700" rounded tabular>
-                  {String(sliding)}
-                </Text>
-              </View>
-            </Animated.View>
-          ) : null}
+        <View style={axis ? styles.row : null}>
+          <View style={axis ? { width: page, overflow: 'hidden' } : null}>
+            <ScrollView
+              ref={scroller}
+              horizontal
+              pagingEnabled
+              showsHorizontalScrollIndicator={false}
+              style={{ marginHorizontal: -edge }}
+              contentOffset={{ x: index * page, y: 0 }}
+              scrollEventThrottle={16}
+              onScroll={onScroll}
+              onScrollBeginDrag={() => {
+                dragging.current = true;
+                setSliding(shown.current);
+                show(true);
+              }}
+              onScrollEndDrag={() => {
+                // A flick goes on to settle; a slow drag that stops on a page is done here.
+                hide.current = setTimeout(settle, 400);
+              }}
+              onMomentumScrollBegin={() => {
+                if (hide.current) clearTimeout(hide.current);
+                hide.current = null;
+              }}
+              onMomentumScrollEnd={settle}
+              accessibilityLabel={`${value}. Swipe for other years.`}>
+              {pages.map((y, i) => (
+                <View
+                  key={y}
+                  style={{ width: page, paddingHorizontal: edge }}
+                  accessibilityElementsHidden={y !== value}>
+                  {/* Only the year on screen and the ones beside it are drawn, so a swipe stays smooth. */}
+                  {Math.abs(i - index) <= 1 ? <InPager.Provider value>{render(y)}</InPager.Provider> : null}
+                </View>
+              ))}
+            </ScrollView>
+            {sliding != null ? (
+              <Animated.View style={[styles.badgeWrap, { opacity: fade }]} pointerEvents="none">
+                <View style={[styles.badge, { backgroundColor: c.fillStrong }]}>
+                  <Text variant="title3" weight="700" rounded tabular>
+                    {String(sliding)}
+                  </Text>
+                </View>
+              </Animated.View>
+            ) : null}
+          </View>
+          {axis}
         </View>
       )}
       {dots === 'bottom' ? row : null}
@@ -184,7 +222,25 @@ export function YearPager({
   );
 }
 
+/**
+ * What sits over a pager and changes with the year, like the stats over a
+ * chart: the new year's fades in rather than snapping.
+ */
+export function YearFade({ year, children }: { year: number; children: ReactNode }) {
+  return (
+    <Reanimated.View key={year} entering={FadeIn.duration(180)}>
+      {children}
+    </Reanimated.View>
+  );
+}
+
 const styles = StyleSheet.create({
+  row: {
+    flexDirection: 'row',
+  },
+  grow: {
+    flex: 1,
+  },
   dots: {
     flexDirection: 'row',
     justifyContent: 'center',

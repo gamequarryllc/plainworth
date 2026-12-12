@@ -33,6 +33,8 @@ export function ChangeBars({
   onSelect,
   formatTick,
   average,
+  scale,
+  bare,
 }: {
   bars: ChangeBar[];
   height?: number;
@@ -41,25 +43,19 @@ export function ChangeBars({
   /** Labels for the gridlines. Leave out to hide them (when amounts are hidden). */
   formatTick?: (value: number) => string;
   average?: number | null;
+  /** The biggest rise and drop the gridlines are figured from: years side by side in a YearPager share them, so they line up. */
+  scale?: ChangeScale;
+  /** No gridline labels on the right: a ChangeAxis beside the pager draws them once. */
+  bare?: boolean;
 }) {
   const c = useColors();
   const [width, setWidth] = useState(0);
   const onLayout = (e: LayoutChangeEvent) => setWidth(e.nativeEvent.layout.width);
-  const plotW = Math.max(0, width - AXIS);
+  const axis = bare ? 0 : AXIS;
+  const plotW = Math.max(0, width - axis);
   const touch = useBarScrub(bars.length, plotW, selected, onSelect);
 
-  const values = bars.map((b) => b.value ?? 0);
-  const maxUp = Math.max(0, ...values, average ?? 0);
-  const maxDown = Math.max(0, ...values.map((v) => -v), -(average ?? 0));
-  // One step for both sides, so the gridlines above and below zero are even.
-  const up = gridlines(Math.max(maxUp, maxDown * 0.25));
-  const step = up[1] - up[0];
-  const downSteps = maxDown > 0 ? Math.ceil(maxDown / step) : 0;
-  const ticks = [...Array.from({ length: downSteps }, (_, i) => -(downSteps - i) * step), ...up];
-  const top = ticks[ticks.length - 1];
-  const bottom = ticks[0];
-  const plotH = height - PAD * 2;
-  const y = (v: number) => PAD + ((top - v) / (top - bottom)) * plotH;
+  const { ticks, y } = changeTicks(scale ?? changeScale(bars, average), height);
   const zero = y(0);
   const slot = plotW / bars.length;
   const barW = Math.min(18, Math.max(slot * 0.58, 4));
@@ -101,12 +97,12 @@ export function ChangeBars({
             ) : null}
           </Svg>
         ) : null}
-        {avgY != null && width > 0 ? (
+        {avgY != null && width > 0 && !bare ? (
           <Text variant="caption" weight="600" color="secondary" style={[styles.tick, { top: avgY - 7, left: plotW + 6 }]}>
             avg
           </Text>
         ) : null}
-        {formatTick && width > 0
+        {formatTick && width > 0 && !bare
           ? shownTicks.map((t) => (
               <Text
                 key={t}
@@ -134,7 +130,7 @@ export function ChangeBars({
           ))}
         </View>
       </View>
-      <View style={[styles.labels, { marginRight: AXIS }]}>
+      <View style={[styles.labels, { marginRight: axis }]}>
         {bars.map((b, i) => (
           <Text
             key={i}
@@ -147,6 +143,66 @@ export function ChangeBars({
           </Text>
         ))}
       </View>
+    </View>
+  );
+}
+
+export interface ChangeScale {
+  up: number;
+  down: number;
+}
+
+/** The biggest rise and drop among these bars (and their average), for `scale`. */
+export function changeScale(bars: ChangeBar[], average?: number | null): ChangeScale {
+  const values = bars.map((b) => b.value ?? 0);
+  return {
+    up: Math.max(0, ...values, average ?? 0),
+    down: Math.max(0, ...values.map((v) => -v), -(average ?? 0)),
+  };
+}
+
+function changeTicks({ up: maxUp, down: maxDown }: ChangeScale, height: number) {
+  // One step for both sides, so the gridlines above and below zero are even.
+  const up = gridlines(Math.max(maxUp, maxDown * 0.25));
+  const step = up[1] - up[0];
+  const downSteps = maxDown > 0 ? Math.ceil(maxDown / step) : 0;
+  const ticks = [...Array.from({ length: downSteps }, (_, i) => -(downSteps - i) * step), ...up];
+  const top = ticks[ticks.length - 1];
+  const bottom = ticks[0];
+  const plotH = height - PAD * 2;
+  const y = (v: number) => PAD + ((top - v) / (top - bottom)) * plotH;
+  return { ticks, y };
+}
+
+/** The gridline labels of bare ChangeBars, drawn once beside a YearPager. */
+export function ChangeAxis({
+  scale,
+  height = 150,
+  formatTick,
+  average,
+}: {
+  scale: ChangeScale;
+  height?: number;
+  formatTick?: (value: number) => string;
+  average?: number | null;
+}) {
+  const { ticks, y } = changeTicks(scale, height);
+  const avgY = average != null && Math.round(average / 100) !== 0 ? y(average) : null;
+  const shownTicks = ticks.filter((t) => avgY == null || Math.abs(y(t) - avgY) > 13);
+  return (
+    <View style={{ width: AXIS, height }} pointerEvents="none">
+      {avgY != null ? (
+        <Text variant="caption" weight="600" color="secondary" style={[styles.tick, { top: avgY - 7, left: 6 }]}>
+          avg
+        </Text>
+      ) : null}
+      {formatTick
+        ? shownTicks.map((t) => (
+            <Text key={t} variant="caption" color="secondary" tabular numberOfLines={1} style={[styles.tick, { top: y(t) - 7, left: 6 }]}>
+              {formatTick(t)}
+            </Text>
+          ))
+        : null}
     </View>
   );
 }
