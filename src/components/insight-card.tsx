@@ -22,9 +22,16 @@ export function InsightCard({
   onPress,
   locked,
   waiting,
+  headline,
 }: {
   label: string;
   sentence: string;
+  /**
+   * Makes it the page's headline: no card around it, and instead of the
+   * sentence, one big amount with a short line under it. The sentence still
+   * shows while it's locked or waiting.
+   */
+  headline?: { value: string; color?: 'up' | 'down' | 'text'; line?: ReactNode };
   /** Small print on how it's figured, shown when the (i) is tapped. */
   note?: string | null;
   children?: ReactNode;
@@ -38,12 +45,19 @@ export function InsightCard({
   const dark = useColorScheme() === 'dark';
   const [open, setOpen] = useState(false);
   const covered = locked || waiting != null;
-  const frame = [styles.card, { backgroundColor: c.card, borderColor: c.separator }];
+  const hero = headline && !covered ? headline : null;
+  const frame = hero
+    ? [styles.card, styles.hero, { backgroundColor: c.background }]
+    : [styles.card, { backgroundColor: c.card, borderColor: c.separator }];
   const content = (
     <>
       <View style={styles.labelRow}>
-        <Text variant="footnote" weight="600" color="secondary" style={styles.label}>
-          {label}
+        <Text
+          variant="footnote"
+          weight="600"
+          color="secondary"
+          style={[styles.label, hero && styles.heroLabel]}>
+          {hero ? label.toUpperCase() : label}
         </Text>
         {locked ? <ProBadge /> : null}
         {note ? (
@@ -58,9 +72,29 @@ export function InsightCard({
         ) : null}
         {onPress ? <Icon name="chevron.right" size={12} weight="semibold" color={c.tertiary} /> : null}
       </View>
-      <Text variant="headline" style={styles.sentence}>
-        {sentence}
-      </Text>
+      {hero ? (
+        <>
+          <Text
+            rounded
+            tabular
+            color={hero.color ?? 'text'}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            maxFontSizeMultiplier={1.2}
+            style={styles.heroValue}>
+            {hero.value}
+          </Text>
+          {hero.line ? (
+            <Text variant="subheadline" color="secondary" numberOfLines={2}>
+              {hero.line}
+            </Text>
+          ) : null}
+        </>
+      ) : (
+        <Text variant="headline" style={styles.sentence}>
+          {sentence}
+        </Text>
+      )}
       {children ? (
         <View style={styles.body} pointerEvents={covered ? 'none' : 'auto'}>
           {children}
@@ -172,6 +206,21 @@ const styles = StyleSheet.create({
   },
   sentence: {
     marginTop: 4,
+  },
+  // The headline sits on the page itself, flush under the tabs.
+  hero: {
+    marginTop: 0,
+    paddingTop: 12,
+    borderTopWidth: 0,
+    borderBottomWidth: 0,
+  },
+  heroLabel: {
+    letterSpacing: 0.4,
+  },
+  heroValue: {
+    fontSize: 44,
+    lineHeight: 52,
+    fontWeight: '700',
   },
   body: {
     marginTop: 14,

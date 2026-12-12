@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { useToday } from '@/hooks/use-today';
@@ -70,7 +70,11 @@ export function useDebtPlan(): DebtPlan | null {
   return debtPlan(useNWData(), today, order);
 }
 
-/** How much net worth went up or down each month, green or red, with the average. */
+/**
+ * The Net Worth page's headline: how much net worth moved this month, big,
+ * with where it stands and last month under it. The bars below show each
+ * month; tap one to make it the headline. A past year leads with its total.
+ */
 export function MonthlyChangeCard({ lock }: { lock: Lock }) {
   const money = lock.money;
   const today = useToday();
@@ -83,33 +87,53 @@ export function MonthlyChangeCard({ lock }: { lock: Lock }) {
   if (!history.length) return null;
   const y = changeYear(history, year);
   const whole = (cents: number) => money(Math.abs(cents), { whole: true });
-  const way = (cents: number) => (cents > 0 ? 'Up' : 'Down');
-  const when = year === thisYear ? 'this year' : `in ${year}`;
+  const signed = (cents: number) => (roundsToZero(cents) ? money(0, { whole: true }) : money(cents, { whole: true, signed: true }));
+  const tone = (cents: number) => (roundsToZero(cents) ? 'text' : cents > 0 ? 'up' : 'down') as 'up' | 'down' | 'text';
+  const nameOf = (m: Month) => (m.year === thisYear ? MONTHS[m.month - 1] : monthName(m));
 
-  let sentence: string;
   const tapped = selected != null ? y.months[selected] : null;
-  if (tapped) {
-    const name = year === thisYear ? MONTHS[tapped.month - 1] : monthName(tapped);
-    sentence = roundsToZero(tapped.change)
-      ? `About the same in ${name}.`
-      : `${way(tapped.change)} ${whole(tapped.change)} in ${name}${tapped.finished ? '' : ' so far'}.`;
-  } else if (y.average != null) {
-    sentence = roundsToZero(y.average)
-      ? `About even, month to month, ${when}.`
-      : `${way(y.average)} ${whole(y.average)} a month on average ${when}.`;
+  const latest = [...y.months].reverse().find((m) => m != null) ?? null;
+  const focus = tapped ?? (year === thisYear ? latest : null);
+
+  let label: string;
+  let value: string;
+  let color: 'up' | 'down' | 'text';
+  let line: ReactNode = null;
+  if (focus) {
+    label = `${nameOf(focus)}${focus.finished ? '' : ' so far'}`;
+    value = signed(focus.change);
+    color = tone(focus.change);
+    const at = history.findIndex((m) => m.year === focus.year && m.month === focus.month);
+    const before = at > 0 ? history[at - 1] : null;
+    line = (
+      <>
+        {focus.finished ? 'Ended at ' : 'Net worth '}
+        {whole(focus.end)}
+        {before && !tapped ? (
+          <>
+            {` · ${MONTHS[before.month - 1]} `}
+            <Text variant="subheadline" color={tone(before.change)}>
+              {signed(before.change)}
+            </Text>
+          </>
+        ) : null}
+      </>
+    );
   } else {
-    const current = [...y.months].reverse().find((m) => m != null);
-    sentence =
-      !current || roundsToZero(current.change)
-        ? 'About the same so far this month.'
-        : `${way(current.change)} ${whole(current.change)} so far in ${MONTHS[current.month - 1]}.`;
+    const total = y.months.reduce((s, m) => s + (m?.change ?? 0), 0);
+    label = String(year);
+    value = signed(total);
+    color = tone(total);
+    line = y.average != null && y.counted >= 2 ? `${signed(y.average)} a month on average` : null;
   }
+  const sentence = `${label}: ${value}.`;
 
   return (
     <InsightCard
       label="Monthly Change"
       sentence={lock.text(sentence, 'See how much your net worth went up or down each month.')}
-      note="How much your net worth went up or down each month. A new account counts from its first balance, so adding one isn’t growth. The dashed line is the average of the finished months."
+      note="How much your net worth went up or down this month. A new account counts from its first balance, so adding one isn’t growth. Tap a bar to see that month. The dashed line is the average of the finished months."
+      headline={{ value, color, line }}
       {...lock.card}>
       {lock.locked ? null : (
         <YearPills
@@ -130,7 +154,7 @@ export function MonthlyChangeCard({ lock }: { lock: Lock }) {
         }))}
         selected={selected}
         onSelect={lock.locked ? undefined : setSelected}
-        average={y.counted >= 2 ? y.average : null}
+        average={y.counted >= 3 ? y.average : null}
         formatTick={lock.locked ? undefined : (v) => money(v, { whole: true, compact: true })}
       />
     </InsightCard>
