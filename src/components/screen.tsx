@@ -1,5 +1,5 @@
 import { Stack, useGlobalSearchParams, useNavigation } from 'expo-router';
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import {
   Keyboard,
   LayoutAnimation,
@@ -11,13 +11,15 @@ import {
   type HostInstance,
   type ScrollViewInstance,
 } from 'react-native';
-import Animated, { LayoutAnimationConfig, useAnimatedRef, useScrollOffset, useSharedValue, type SharedValue } from 'react-native-reanimated';
+import Animated, { LayoutAnimationConfig, useAnimatedRef, useAnimatedScrollHandler, useSharedValue, type SharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { HeaderHeightContext } from 'expo-router/react-navigation';
 
 import { STORE_SHOTS } from '@/lib/store-shots';
 import { layout, useColors } from '@/theme';
 
-import { CollapseContext, CompactTitle, createHeroStore, restingInset, type Collapse } from './collapse';
+import { CollapseContext, type Collapse } from './collapse';
 import { HeaderActions, InlineHeaderButtons, type HeaderItem } from './header-actions';
 import { isGroup, type MenuItem } from './header-actions.types';
 import { SampleStrip, useSampleGuard, useSamplePage } from './sample';
@@ -38,11 +40,11 @@ interface ScreenProps {
   /** Open scrolled to the bottom (App Store screenshot builds). */
   atEnd?: boolean;
   /**
-   * The page's big number moves into the navigation bar as it scrolls away.
-   * A string names the page above the number when there's no title (Net Worth).
-   * Not for pages with a native large title, which collapses by itself.
+   * The page's big number pins to the top and shrinks as the page scrolls,
+   * with the rest sliding up under it. Not for pages with a native large
+   * title, which collapses by itself.
    */
-  collapse?: boolean | string;
+  collapse?: boolean;
 }
 
 const isWeb = Platform.OS === 'web';
@@ -72,24 +74,25 @@ export function Screen({ title, large, left, right: rightItems, children, scroll
   const [refreshing, setRefreshing] = useState(false);
   const [locked, setLocked] = useState(false);
   const scrollRef = useAnimatedRef<Animated.ScrollView>();
-  const insets = useSafeAreaInsets();
-  const inset = restingInset(insets.top);
-  // Starts where iOS rests the page (under the bar), so nothing looks scrolled before the first scroll event.
-  const scrollY = useScrollOffset(scrollRef, useSharedValue(-inset));
+  // Content starts under the translucent bar on iOS, so the page rests scrolled to minus the bar's height.
+  const headerHeight = useContext(HeaderHeightContext) ?? 0;
+  const inset = Platform.OS === 'ios' ? headerHeight : 0;
+  const scrollY = useSharedValue(-inset);
+  const onScroll = useAnimatedScrollHandler((e) => {
+    scrollY.value = e.contentOffset.y;
+  });
+  // Until the first scroll event, keep the resting position in step with the bar's height.
+  const restSet = useRef(-inset);
+  useEffect(() => {
+    if (scrollY.get() === restSet.current) scrollY.set(-inset);
+    restSet.current = -inset;
+  }, [inset, scrollY]);
   const keyboardRoom = useKeyboardRoom(!!form && scroll, scrollRef, scrollY);
-  const collapsing = !!collapse && scroll && !isWeb;
-  const heroTop = useSharedValue(0);
-  const heroBottom = useSharedValue(0);
+  const collapsing = !!collapse && scroll;
   const contentRef = useRef<HostInstance>(null);
-  const store = useMemo(() => createHeroStore(), []);
   const collapseValue = useMemo<Collapse | null>(
-    () => (collapsing ? { offset: scrollY, inset, heroTop, heroBottom, contentRef, store } : null),
-    [collapsing, scrollY, inset, heroTop, heroBottom, store],
-  );
-  const label = typeof collapse === 'string' ? collapse : undefined;
-  const headerTitle = useCallback(
-    () => (collapseValue ? <CompactTitle collapse={collapseValue} title={title} label={label} /> : null),
-    [collapseValue, title, label],
+    () => (collapsing ? { offset: scrollY, inset, contentRef } : null),
+    [collapsing, scrollY, inset],
   );
   const refresh = async () => {
     if (!onRefresh) return;
@@ -124,7 +127,6 @@ export function Screen({ title, large, left, right: rightItems, children, scroll
         options={{
           ...(title != null ? { title } : null),
           ...(inlineTitle ? { headerShown: false } : null),
-          ...(collapseValue ? { headerTitle } : null),
         }}
       />
       {!inlineTitle ? <HeaderActions left={left} right={right} /> : null}
@@ -142,6 +144,7 @@ export function Screen({ title, large, left, right: rightItems, children, scroll
             automaticallyAdjustKeyboardInsets={false}
             scrollToOverflowEnabled={form}
             onContentSizeChange={atEnd ? () => scrollRef.current?.scrollToEnd({ animated: false }) : undefined}
+            onScroll={onScroll}
             scrollEventThrottle={16}
             keyboardDismissMode="interactive"
             keyboardShouldPersistTaps="handled"
