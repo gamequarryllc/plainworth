@@ -7,7 +7,7 @@ import { haptics } from '@/lib/haptics';
 import { useColors } from '@/theme';
 
 import { useScrollLock } from './screen';
-import { useInYearPager } from './year-pager';
+import { AXIS_WIDTH, useInYearPager } from './year-pager';
 import { Text } from './text';
 
 export interface Bar {
@@ -43,10 +43,17 @@ interface Props {
   axisLabels?: { index: number; text: string }[];
   /** A dashed upright line just before this bar, labeled at the top, e.g. where spending started to climb. */
   marker?: { index: number; label: string } | null;
+  /**
+   * The amount the gridlines are figured from, in place of this chart's own
+   * tallest bar: years side by side in a YearPager share one, so they line up.
+   */
+  scale?: number;
+  /** No gridline labels on the right: a BarAxis beside the pager draws them once. */
+  bare?: boolean;
 }
 
 /** Room on the right for the gridline labels. */
-const AXIS = 44;
+const AXIS = AXIS_WIDTH;
 /** Space above the top gridline so its label isn't cut off. */
 const TOP = 8;
 const RADIUS = 4;
@@ -67,18 +74,21 @@ export function BarChart({
   color,
   axisLabels,
   marker,
+  scale,
+  bare,
 }: Props) {
   const c = useColors();
   const fill = color ?? c.bar;
   const [width, setWidth] = useState(0);
   const onLayout = (e: LayoutChangeEvent) => setWidth(e.nativeEvent.layout.width);
-  const touch = useBarScrub(bars.length, Math.max(0, width - AXIS), selected, onSelect);
+  const axis = bare ? 0 : AXIS;
+  const touch = useBarScrub(bars.length, Math.max(0, width - axis), selected, onSelect);
   const clipId = `bars${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
 
   const tops = bars.map((b) => Math.max(0, b.value, b.total ?? 0));
-  const ticks = gridlines(Math.max(...tops, average ?? 0, 0));
+  const ticks = gridlines(scale ?? Math.max(...tops, average ?? 0, 0));
   const ceiling = ticks[ticks.length - 1];
-  const plotW = Math.max(0, width - AXIS);
+  const plotW = Math.max(0, width - axis);
   const plotH = height - TOP;
   const y = (v: number) => TOP + plotH - (v / ceiling) * plotH;
   const slot = plotW / bars.length;
@@ -160,16 +170,16 @@ export function BarChart({
             weight="600"
             color="secondary"
             numberOfLines={1}
-            style={[styles.marker, marker.index * slot > plotW * 0.6 ? { right: AXIS + plotW - marker.index * slot + 4 } : { left: marker.index * slot + 4 }]}>
+            style={[styles.marker, marker.index * slot > plotW * 0.6 ? { right: axis + plotW - marker.index * slot + 4 } : { left: marker.index * slot + 4 }]}>
             {marker.label}
           </Text>
         ) : null}
-        {avgY != null && width > 0 ? (
+        {avgY != null && width > 0 && !bare ? (
           <Text variant="caption" weight="600" color="secondary" style={[styles.tick, { top: avgY - 7, left: plotW + 6 }]}>
             avg
           </Text>
         ) : null}
-        {formatTick && width > 0
+        {formatTick && width > 0 && !bare
           ? shownTicks.map((t) => (
               <Text
                 key={t}
@@ -202,7 +212,7 @@ export function BarChart({
         </View>
       </View>
       {axisLabels ? (
-        <View style={[styles.axisRow, { marginRight: AXIS }]}>
+        <View style={[styles.axisRow, { marginRight: axis }]}>
           {width > 0
             ? axisLabels.map((l) => {
                 const center = l.index * slot + slot / 2;
@@ -224,7 +234,7 @@ export function BarChart({
             : null}
         </View>
       ) : (
-        <View style={[styles.labels, { marginRight: AXIS }]}>
+        <View style={[styles.labels, { marginRight: axis }]}>
           {bars.map((b, i) => (
             <Text
               key={i}
@@ -238,6 +248,52 @@ export function BarChart({
           ))}
         </View>
       )}
+    </View>
+  );
+}
+
+/**
+ * The gridline labels of a bare BarChart, drawn once beside a YearPager so
+ * they stay put while the years slide under them. Same `scale` and `height`
+ * as the charts, and the year on screen's `average` for its "avg".
+ */
+export function BarAxis({
+  scale,
+  height = 150,
+  formatTick,
+  average,
+}: {
+  scale: number;
+  height?: number;
+  formatTick?: (value: number) => string;
+  average?: number | null;
+}) {
+  const ticks = gridlines(scale);
+  const ceiling = ticks[ticks.length - 1];
+  const plotH = height - TOP;
+  const y = (v: number) => TOP + plotH - (v / ceiling) * plotH;
+  const avgY = average != null && average > 0 ? y(average) : null;
+  const shownTicks = ticks.filter((t) => avgY == null || Math.abs(y(t) - avgY) > 13);
+  return (
+    <View style={{ width: AXIS, height }} pointerEvents="none">
+      {avgY != null ? (
+        <Text variant="caption" weight="600" color="secondary" style={[styles.tick, { top: avgY - 7, left: 6 }]}>
+          avg
+        </Text>
+      ) : null}
+      {formatTick
+        ? shownTicks.map((t) => (
+            <Text
+              key={t}
+              variant="caption"
+              color="secondary"
+              tabular
+              numberOfLines={1}
+              style={[styles.tick, { top: y(t) - 7, left: 6 }]}>
+              {formatTick(t)}
+            </Text>
+          ))
+        : null}
     </View>
   );
 }
@@ -282,6 +338,8 @@ export function useBarScrub(
     current: null as number | null,
     before: null as number | null,
     timer: null as ReturnType<typeof setTimeout> | null,
+    /** Where the finger landed, for a pager's tap or hold. */
+    landed: 0,
   });
   const stopTimer = () => {
     if (state.current.timer) clearTimeout(state.current.timer);
@@ -293,6 +351,8 @@ export function useBarScrub(
     if (state.current.locked) return;
     state.current.locked = true;
     lockScroll(true);
+    // In a pager nothing lit up when the finger landed: the hold lights the bar under it now.
+    if (paged) pick(atX(state.current.landed));
   };
   const unlock = () => {
     stopTimer();
@@ -302,8 +362,8 @@ export function useBarScrub(
   };
   useEffect(() => unlock, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const at = (e: GestureResponderEvent) =>
-    Math.min(count - 1, Math.max(0, Math.floor((e.nativeEvent.locationX / Math.max(plotW, 1)) * count)));
+  const atX = (x: number) => Math.min(count - 1, Math.max(0, Math.floor((x / Math.max(plotW, 1)) * count)));
+  const at = (e: GestureResponderEvent) => atX(e.nativeEvent.locationX);
   const pick = (i: number) => {
     if (i === state.current.current) return;
     state.current.current = i;
@@ -322,9 +382,11 @@ export function useBarScrub(
       s.looked = false;
       s.before = selected;
       s.current = selected;
+      s.landed = e.nativeEvent.locationX;
       stopTimer();
       s.timer = setTimeout(lock, HOLD_MS);
-      pick(at(e));
+      // In a pager the finger may be starting a swipe: wait for a tap or a hold, so no bar flashes as it slides.
+      if (!paged) pick(at(e));
     },
     onResponderMove: (e: GestureResponderEvent) => {
       const s = state.current;
@@ -343,6 +405,15 @@ export function useBarScrub(
     },
     onResponderRelease: () => {
       const s = state.current;
+      if (paged && !s.looked) {
+        // A tap: select the bar, or let go of it when it was already selected.
+        stopTimer();
+        const i = atX(s.landed);
+        haptics.selection();
+        onSelect?.(i === s.before ? null : i);
+        s.current = null;
+        return;
+      }
       unlock();
       // Lifting after a drag or a hold clears it, and so does a tap on the bar that was already selected.
       if (s.current != null && (s.looked || s.current === s.before)) {

@@ -3,7 +3,7 @@ import { useContext, useState, type ReactElement, type ReactNode } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import Animated, { FadeIn } from "react-native-reanimated";
 
-import { BarChart } from "@/components/bar-chart";
+import { BarAxis, BarChart } from "@/components/bar-chart";
 import {
   CategoryPills,
   categoryBars,
@@ -13,7 +13,7 @@ import { EmptyState } from "@/components/empty-state";
 import { Icon } from "@/components/icon";
 import { IncomeSources } from "@/components/income-sources";
 import { InsightCard, RankRow } from "@/components/insight-card";
-import { YearPager } from "@/components/year-pager";
+import { YearFade, YearPager } from "@/components/year-pager";
 import {
   BiggestMoversCard,
   DebtFreeCard,
@@ -32,6 +32,7 @@ import {
 import { Row, Section } from "@/components/list";
 import { SampleBanner, SampleData, startNetWorth, startSpending, useSampleGuard } from "@/components/sample";
 import { Screen } from "@/components/screen";
+import { Pinned } from "@/components/pinned";
 import { Segmented } from "@/components/segmented";
 import { StackedBars, useCategoryColors } from "@/components/stacked-bars";
 import { useTabButtons } from "@/components/tab-buttons";
@@ -192,12 +193,15 @@ function InsightsScreen({ sample }: { sample?: boolean }) {
         )
       ) : null}
       {both ? (
-        <Segmented
-          options={PARTS}
-          value={part}
-          onChange={setPart}
-          style={styles.parts}
-        />
+        // Stays under the bar as the page scrolls, so the other side is one tap away from anywhere.
+        <Pinned resetKey={part}>
+          <Segmented
+            options={PARTS}
+            value={part}
+            onChange={setPart}
+            style={styles.parts}
+          />
+        </Pinned>
       ) : null}
       {/* Switching between the two fades the new cards in rather than snapping. */}
       <Animated.View key={part} entering={FadeIn.duration(220)}>
@@ -1421,19 +1425,33 @@ function CreepCard({ all }: { all: CreepMonth[] }) {
     setAt(null);
   };
 
-  const page = (y: number) => {
-    const months = creepYear(all, y);
-    const creep = lifestyleCreep(months);
-    if (!creep) return null;
-    const { before, lately, direction, start } = creep;
-    const count = months.length;
-    const selected = y === year && at != null && at < count ? months[at] : null;
-    const bars = months.map((m, i) => ({
-      value: m.spent ?? 0,
-      label: MONTHS_SHORT[m.month - 1][0],
-      faded: start != null && i < start,
-      accessibilityLabel: `${MONTHS[m.month - 1]} ${m.year}: ${m.spent == null ? "nothing entered" : `spent ${money(m.spent, { whole: true })}`}`,
-    }));
+  // One scale for every year, so the bars read as one long chart as the years slide by.
+  const scale = Math.max(0, ...all.map((m) => m.spent ?? 0));
+  const formatTick =
+    hidden || lock.locked ? undefined : (v: number) => money(v, { compact: true, whole: true });
+
+  // The stats for the year on screen sit over the chart and fade to the next year's.
+  const header = (() => {
+    const months = creepYear(all, year);
+    const { before, lately, start } = shownCreep;
+    const selected = at != null && at < months.length ? months[at] : null;
+    if (selected) {
+      return (
+        <Readout
+          title={`${MONTHS[selected.month - 1]} ${selected.year}`}
+          items={
+            selected.spent == null
+              ? [{ label: "Nothing entered", value: "" }]
+              : [
+                  { label: "Spent", value: whole(selected.spent), color: c.bar },
+                  ...(selected.earned
+                    ? [{ label: "Earned", value: whole(selected.earned), color: c.up }]
+                    : []),
+                ]
+          }
+        />
+      );
+    }
     const stats = [
       {
         label: `${start == null ? "Earlier" : "Before"} · ${monthSpan(before.from, before.to)}`,
@@ -1447,79 +1465,58 @@ function CreepCard({ all }: { all: CreepMonth[] }) {
       },
     ];
     return (
-      <>
-        {/* Same height either way, so the chart stays put under a dragging finger. */}
-        <View style={styles.creepTop}>
-          {selected ? (
-            <Readout
-              title={`${MONTHS[selected.month - 1]} ${selected.year}`}
-              items={
-                selected.spent == null
-                  ? [{ label: "Nothing entered", value: "" }]
-                  : [
-                      {
-                        label: "Spent",
-                        value: whole(selected.spent),
-                        color: c.bar,
-                      },
-                      ...(selected.earned
-                        ? [
-                            {
-                              label: "Earned",
-                              value: whole(selected.earned),
-                              color: c.up,
-                            },
-                          ]
-                        : []),
-                    ]
-              }
-            />
-          ) : (
-            <View style={styles.creepStats}>
-              {stats.map((x) => (
-                <View key={x.label} style={styles.creepStat}>
-                  <Text variant="footnote" color="secondary" numberOfLines={2}>
-                    {x.label}
-                  </Text>
-                  <Text
-                    variant="title3"
-                    weight="700"
-                    rounded
-                    tabular
-                    numberOfLines={1}
-                    adjustsFontSizeToFit
-                    style={x.color ? { color: x.color } : null}
-                  >
-                    {whole(x.value)}
-                    <Text variant="footnote" weight="500" color="secondary">
-                      {" a month"}
-                    </Text>
-                  </Text>
-                </View>
-              ))}
-            </View>
-          )}
-        </View>
-        <BarChart
-          bars={bars}
-          marker={
-            start != null
-              ? {
-                  index: start,
-                  label: direction === "up" ? "Climb starts" : "Drop starts",
-                }
-              : null
-          }
-          selected={y === year ? at : null}
-          onSelect={lock.locked || y !== year ? undefined : setAt}
-          formatTick={
-            hidden || lock.locked
-              ? undefined
-              : (v) => money(v, { compact: true, whole: true })
-          }
-          height={150}
-        />
-      </>
+      <View style={styles.creepStats}>
+        {stats.map((x) => (
+          <View key={x.label} style={styles.creepStat}>
+            <Text variant="footnote" color="secondary" numberOfLines={2}>
+              {x.label}
+            </Text>
+            <Text
+              variant="title3"
+              weight="700"
+              rounded
+              tabular
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              style={x.color ? { color: x.color } : null}
+            >
+              {whole(x.value)}
+              <Text variant="footnote" weight="500" color="secondary">
+                {" a month"}
+              </Text>
+            </Text>
+          </View>
+        ))}
+      </View>
+    );
+  })();
+
+  const page = (y: number) => {
+    const months = creepYear(all, y);
+    const creep = lifestyleCreep(months);
+    if (!creep) return null;
+    const { direction, start } = creep;
+    const bars = months.map((m, i) => ({
+      value: m.spent ?? 0,
+      label: MONTHS_SHORT[m.month - 1][0],
+      faded: start != null && i < start,
+      accessibilityLabel: `${MONTHS[m.month - 1]} ${m.year}: ${m.spent == null ? "nothing entered" : `spent ${money(m.spent, { whole: true })}`}`,
+    }));
+    return (
+      <BarChart
+        bars={bars}
+        marker={
+          start != null
+            ? { index: start, label: direction === "up" ? "Climb starts" : "Drop starts" }
+            : null
+        }
+        selected={y === year ? at : null}
+        onSelect={lock.locked || y !== year ? undefined : setAt}
+        formatTick={formatTick}
+        height={150}
+        scale={scale}
+        bare
+      />
     );
   };
 
@@ -1533,12 +1530,17 @@ function CreepCard({ all }: { all: CreepMonth[] }) {
       {...lock.card}
       note={`Each bar is what you spent that month. Lately is the year’s last three months. Counts each month once it’s over. Swipe the chart for other years.`}
     >
+      {/* Same height either way, so the chart stays put under a dragging finger. */}
+      <View style={styles.creepTop}>
+        <YearFade year={year}>{header}</YearFade>
+      </View>
       <YearPager
         years={years}
         value={year}
         onChange={pick}
         locked={lock.locked}
         render={page}
+        axis={<BarAxis scale={scale} height={150} formatTick={formatTick} />}
       />
     </InsightCard>
   );
@@ -1598,6 +1600,11 @@ function CategoryCard({ categories }: { categories: SpendCategory[] }) {
       params: { id: category.id },
     });
   const verb = category.group === "income" ? "Earned" : "Spent";
+  const selected = at != null ? months[at] : null;
+  // One scale for every year, so the bars read as one long chart as the years slide by.
+  const scale = Math.max(0, ...all.map((m) => m.value ?? 0));
+  const formatTick =
+    hidden || lock.locked ? undefined : (v: number) => money(v, { compact: true, whole: true });
 
   return (
     <InsightCard
@@ -1615,6 +1622,24 @@ function CategoryCard({ categories }: { categories: SpendCategory[] }) {
         onChange={pick}
         locked={lock.locked}
       />
+      <YearFade year={year}>
+        {selected ? (
+          <Readout
+            title={`${MONTHS[selected.month - 1]} ${selected.year}`}
+            items={[
+              {
+                label: verb,
+                value: selected.value == null ? "Nothing entered" : whole(selected.value),
+              },
+            ]}
+          />
+        ) : (
+          <Readout
+            title={String(year)}
+            items={average != null ? [{ label: "Average", value: `${whole(average)}/mo` }] : []}
+          />
+        )}
+      </YearFade>
       <YearPager
         years={years}
         value={year}
@@ -1622,47 +1647,20 @@ function CategoryCard({ categories }: { categories: SpendCategory[] }) {
         locked={lock.locked}
         render={(y) => {
           const ms = categoryYearMonths(all, y);
-          const avg = averageOf(ms);
-          const sel = y === year && at != null ? ms[at] : null;
           return (
-            <>
-              {sel ? (
-                <Readout
-                  title={`${MONTHS[sel.month - 1]} ${sel.year}`}
-                  items={[
-                    {
-                      label: verb,
-                      value:
-                        sel.value == null ? "Nothing entered" : whole(sel.value),
-                    },
-                  ]}
-                />
-              ) : (
-                <Readout
-                  title={String(y)}
-                  items={
-                    avg != null
-                      ? [{ label: "Average", value: `${whole(avg)}/mo` }]
-                      : []
-                  }
-                />
-              )}
-              <BarChart
-                bars={categoryBars(ms, money)}
-                color={groupColor(category.group)}
-                average={avg}
-                selected={y === year ? at : null}
-                onSelect={lock.locked || y !== year ? undefined : setAt}
-                formatTick={
-                  hidden || lock.locked
-                    ? undefined
-                    : (v) => money(v, { compact: true, whole: true })
-                }
-                height={130}
-              />
-            </>
+            <BarChart
+              bars={categoryBars(ms, money)}
+              color={groupColor(category.group)}
+              average={averageOf(ms)}
+              selected={y === year ? at : null}
+              onSelect={lock.locked || y !== year ? undefined : setAt}
+              height={130}
+              scale={scale}
+              bare
+            />
           );
         }}
+        axis={<BarAxis scale={scale} height={130} formatTick={formatTick} average={average} />}
       />
       <View style={[styles.goalRow, styles.more]}>
         <GoalLink title="See Every Month" onPress={open} />

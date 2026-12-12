@@ -22,7 +22,7 @@ import { netWorthHistory, netWorthPace, type NetWorthMonth } from '@/lib/trends'
 import { useStore } from '@/store';
 import { useColors } from '@/theme';
 
-import { ChangeBars } from './change-bars';
+import { ChangeAxis, ChangeBars, changeScale, type ChangeBar } from './change-bars';
 import { DebtChart } from './debt-chart';
 import { InsightCard } from './insight-card';
 import { Sparkline } from './sparkline';
@@ -129,6 +129,22 @@ export function MonthlyChangeCard({ lock }: { lock: Lock }) {
     line = y.average != null && y.counted >= 2 ? `${signed(y.average)} a month on average` : null;
   }
   const sentence = `${label}: ${value}.`;
+  const barsOf = (ym: ReturnType<typeof changeYear>): ChangeBar[] =>
+    ym.months.map((m, i) => ({
+      value: m?.change ?? null,
+      label: MONTHS_SHORT[i][0],
+      faded: m != null && !m.finished,
+      accessibilityLabel: m ? `${MONTHS[i]}, ${money(m.change, { whole: true, signed: true })}` : MONTHS[i],
+    }));
+  // One scale for every year, so the bars read as one long chart as the years slide by.
+  const scales = (years.includes(year) ? years : [...years, year]).map((yr) => {
+    const ym = changeYear(history, yr);
+    return changeScale(barsOf(ym), ym.counted >= 3 ? ym.average : null);
+  });
+  const scale = {
+    up: Math.max(0, ...scales.map((x) => x.up)),
+    down: Math.max(0, ...scales.map((x) => x.down)),
+  };
 
   return (
     <InsightCard
@@ -149,19 +165,22 @@ export function MonthlyChangeCard({ lock }: { lock: Lock }) {
           const ym = yr === year ? y : changeYear(history, yr);
           return (
             <ChangeBars
-              bars={ym.months.map((m, i) => ({
-                value: m?.change ?? null,
-                label: MONTHS_SHORT[i][0],
-                faded: m != null && !m.finished,
-                accessibilityLabel: m ? `${MONTHS[i]}, ${money(m.change, { whole: true, signed: true })}` : MONTHS[i],
-              }))}
+              bars={barsOf(ym)}
               selected={yr === year ? selected : null}
               onSelect={lock.locked || yr !== year ? undefined : setSelected}
               average={ym.counted >= 3 ? ym.average : null}
-              formatTick={lock.locked ? undefined : (v) => money(v, { whole: true, compact: true })}
+              scale={scale}
+              bare
             />
           );
         }}
+        axis={
+          <ChangeAxis
+            scale={scale}
+            formatTick={lock.locked ? undefined : (v) => money(v, { whole: true, compact: true })}
+            average={y.counted >= 3 ? y.average : null}
+          />
+        }
       />
     </InsightCard>
   );
