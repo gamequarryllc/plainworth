@@ -1,6 +1,5 @@
 import { NativeTabs } from 'expo-router/native-tabs';
 
-import { Welcome } from '@/components/welcome';
 import { useSections } from '@/store/sections';
 import { useColors } from '@/theme';
 
@@ -13,9 +12,6 @@ export default function AppTabs() {
   const c = useColors();
   const shown = useSections();
   const visible = [shown.networth, shown.spending, shown.insights].filter(Boolean).length;
-
-  // A fresh install asks which parts to use before showing anything else.
-  if (!shown.asked) return <Welcome />;
 
   return (
     <NativeTabs tintColor={c.tint} hidden={visible < 2}>

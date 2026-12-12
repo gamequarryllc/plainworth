@@ -8,6 +8,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { configureReanimatedLogger, ReanimatedLogLevel } from 'react-native-reanimated';
 
 import { LockGate } from '@/components/lock-gate';
+import { FirstOpen } from '@/components/welcome';
 import { useStackOptions } from '@/components/stack-options';
 import { syncReminders, useReminderTaps } from '@/lib/notifications';
 import { STORE_SHOTS } from '@/lib/store-shots';
@@ -105,6 +106,7 @@ export default function RootLayout() {
           <Stack.Screen name="import" options={modal} />
           <Stack.Screen name="welcome-preview" options={{ presentation: 'fullScreenModal', headerShown: false }} />
         </Stack>
+        <FirstOpen />
         <LockGate />
         <StatusBar style="auto" />
       </ThemeProvider>

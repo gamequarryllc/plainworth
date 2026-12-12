@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState, type ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View, type ScrollViewInstance } from 'react-native';
+import { Animated, Pressable, ScrollView, StyleSheet, useWindowDimensions, View, type ScrollViewInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BarChart } from '@/components/bar-chart';
@@ -7,36 +7,57 @@ import { Button } from '@/components/button';
 import { Icon } from '@/components/icon';
 import { LineChart } from '@/components/line-chart';
 import { Sparkline } from '@/components/sparkline';
+import { StackedBars, useCategoryColors } from '@/components/stacked-bars';
 import { Text } from '@/components/text';
-import { TrendChart } from '@/components/trend-chart';
-import { currentMonthKey, formatMonth, shiftMonth, todayKey } from '@/lib/dates';
+import { TrendChart, TrendKey } from '@/components/trend-chart';
+import { GLANCE_SIZE, GlanceWidget } from '@/components/widget-preview';
+import { currentMonthKey, formatMonth, MONTHS_SHORT, parseDateKey, shiftMonth, todayKey } from '@/lib/dates';
 import { haptics } from '@/lib/haptics';
 import { formatMoney, formatPercent } from '@/lib/money';
 import { buildSeries, seriesChange, sliceSeries, summarizeAccounts, totalsOf, updatesByAccount } from '@/lib/networth';
 import { monthTotals } from '@/lib/spending';
+import { distribution, spentSoFar } from '@/lib/trends';
+import { widgetSnapshot } from '@/lib/widgets';
 import { sampleData } from '@/store/sample';
-import { setSections } from '@/store/sections';
+import { setSections, useSections } from '@/store/sections';
+import { previewData } from '@/store/widgets';
 import { layout, useColors, type Colors } from '@/theme';
 
-const PAGES = 4;
+/** Net Worth, Spending, Pro, Widgets, then the choice. */
+const PAGES = 5;
 
 /**
- * Shown on a fresh install, in place of the tabs: three pages that show what
+ * Shown on a fresh install, over the tabs: four pages that show what
  * Plainworth does, drawn with the app's own charts and its sample numbers,
- * then which parts to use. Drawn in place of the tabs so it's the first thing
- * seen and can't be swiped away. Only Continue marks it answered, so closing
- * the app first starts it again.
+ * then which parts to use, then a word about the example it opens with.
+ * Only the last button marks it answered, so closing the app first starts it
+ * again. The pick is saved on Continue, so the tabs underneath are already
+ * right when this fades away.
  */
-export function Welcome({ start = 0, picked = false }: { start?: number; picked?: boolean }) {
+export function Welcome({
+  start = 0,
+  picked = false,
+  exploring = false,
+}: {
+  start?: number;
+  picked?: boolean;
+  exploring?: boolean;
+}) {
   const c = useColors();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const pager = useRef<ScrollViewInstance>(null);
+  const [fade] = useState(() => new Animated.Value(1));
   const [height, setHeight] = useState(0);
   const [page, setPage] = useState(start);
   const [networth, setNetworth] = useState(picked);
   const [spending, setSpending] = useState(picked);
+  const [explore, setExplore] = useState(exploring);
   const ex = useExample();
+  const catColors = useCategoryColors();
+  const inner = width - layout.margin * 2;
+  // Smaller iPhones get shorter charts on the Pro page so all three fit.
+  const proChart = height > 0 && height < 620 ? 56 : 84;
 
   const goTo = (p: number) => {
     pager.current?.scrollTo({ x: p * width, animated: true });
@@ -47,198 +68,301 @@ export function Welcome({ start = 0, picked = false }: { start?: number; picked?
     if (which === 'networth') setNetworth((v) => !v);
     else setSpending((v) => !v);
   };
+  const choose = () => {
+    haptics.selection();
+    setSections({ networth, spending });
+    setExplore(true);
+  };
   const finish = () => {
     haptics.success();
-    setSections({ networth, spending, asked: true });
+    Animated.timing(fade, { toValue: 0, duration: 450, useNativeDriver: true }).start(() =>
+      setSections({ asked: true }),
+    );
   };
 
   const pageStyle = { width, height };
   const last = page === PAGES - 1;
-  const widgetWidth = (width - layout.margin * 2 - 12) / 2 - 28;
 
   return (
-    <View style={[styles.root, { backgroundColor: c.background, paddingTop: insets.top, paddingBottom: insets.bottom + 8 }]}>
-      <View style={{ flex: 1 }} onLayout={(e) => setHeight(e.nativeEvent.layout.height)}>
-        {height > 0 ? (
-          <ScrollView
-            ref={pager}
-            horizontal
-            pagingEnabled
-            contentOffset={{ x: start * width, y: 0 }}
-            showsHorizontalScrollIndicator={false}
-            onMomentumScrollEnd={(e) => setPage(Math.round(e.nativeEvent.contentOffset.x / width))}>
-            {/* 1 · Net Worth */}
-            <View style={[styles.page, pageStyle]}>
-              <View style={styles.visual} pointerEvents="none">
-                <Glimpse c={c}>
-                  <Text variant="subheadline" color="secondary" weight="500">
-                    Net Worth
-                  </Text>
-                  <Text variant="largeTitle" rounded tabular style={styles.hero}>
-                    {ex.money(ex.net)}
-                  </Text>
-                  <Text variant="subheadline" color="up" weight="600" tabular>
-                    {ex.money(ex.yearChange, { signed: true })} ({formatPercent(Math.abs(ex.yearRatio))})
-                    <Text variant="subheadline" color="secondary">
-                      {' '}Past Year
+    <Animated.View
+      style={[
+        styles.root,
+        { backgroundColor: c.background, paddingTop: insets.top, paddingBottom: insets.bottom + 8, opacity: fade },
+      ]}>
+      {explore ? (
+        <Explore c={c} spendingOnly={spending && !networth} />
+      ) : (
+        <View style={{ flex: 1 }} onLayout={(e) => setHeight(e.nativeEvent.layout.height)}>
+          {height > 0 ? (
+            <ScrollView
+              ref={pager}
+              horizontal
+              pagingEnabled
+              contentOffset={{ x: start * width, y: 0 }}
+              showsHorizontalScrollIndicator={false}
+              onMomentumScrollEnd={(e) => setPage(Math.round(e.nativeEvent.contentOffset.x / width))}>
+              {/* 1 · Net Worth */}
+              <View style={[styles.page, pageStyle]}>
+                <View style={styles.visual} pointerEvents="none">
+                  <Glimpse c={c}>
+                    <Text variant="subheadline" color="secondary" weight="500">
+                      Net Worth
                     </Text>
-                  </Text>
-                  <View style={styles.bleed}>
-                    <LineChart points={ex.yearPoints} color={c.up} height={150} grid axis formatTicks={ex.ticks} />
-                  </View>
-                  {ex.rows.map((r, i) => (
-                    <View key={r.name} style={[styles.row, i > 0 && { borderTopColor: c.separator, borderTopWidth: StyleSheet.hairlineWidth }]}>
-                      <Text variant="body" style={{ flex: 1 }} numberOfLines={1}>
-                        {r.name}
-                      </Text>
-                      <Sparkline points={r.points} color={r.debt ? c.down : c.up} width={56} />
-                      <Text variant="body" tabular style={styles.rowValue} color={r.debt ? 'down' : 'text'}>
-                        {r.debt ? `−${ex.money(r.value)}` : ex.money(r.value)}
-                      </Text>
-                    </View>
-                  ))}
-                </Glimpse>
-              </View>
-              <Caption title="Your whole net worth" text="Every account and debt in one number. Free, private, no bank login." />
-            </View>
-
-            {/* 2 · Spending */}
-            <View style={[styles.page, pageStyle]}>
-              <View style={styles.visual} pointerEvents="none">
-                <Glimpse c={c}>
-                  <Text variant="subheadline" color="secondary" weight="500">
-                    Spent in {ex.monthName}
-                  </Text>
-                  <Text variant="largeTitle" rounded tabular style={styles.hero}>
-                    {ex.money(ex.spent)}
-                  </Text>
-                  <Text variant="subheadline" color="up" weight="600" tabular>
-                    Saved {ex.money(ex.saved)}
-                    <Text variant="subheadline" color="secondary">
-                      {' '}of {ex.money(ex.earned)} earned
-                    </Text>
-                  </Text>
-                  <View style={styles.chartGap}>
-                    <BarChart bars={ex.bars} height={140} formatTick={ex.tick} />
-                  </View>
-                  {ex.categories.map((r, i) => (
-                    <View key={r.name} style={[styles.row, i > 0 && { borderTopColor: c.separator, borderTopWidth: StyleSheet.hairlineWidth }]}>
-                      <Text variant="body" style={{ flex: 1 }} numberOfLines={1}>
-                        {r.name}
-                      </Text>
-                      <Text variant="body" tabular style={styles.rowValue}>
-                        {ex.money(r.value)}
-                      </Text>
-                    </View>
-                  ))}
-                </Glimpse>
-              </View>
-              <Caption title="See where it went" text="Every month, by category. Also free." />
-            </View>
-
-            {/* 3 · Pro */}
-            <View style={[styles.page, pageStyle]}>
-              <View style={styles.visual} pointerEvents="none">
-                <Glimpse c={c}>
-                  <Text variant="subheadline" color="secondary" weight="500">
-                    Where You’re Headed
-                  </Text>
-                  <Text variant="title2" style={{ marginTop: 2 }}>
-                    $1M by {ex.reachYear}
-                  </Text>
-                  <View style={styles.chartGap}>
-                    <TrendChart
-                      count={ex.headed.count}
-                      height={130}
-                      series={[
-                        { values: ex.headed.past, color: c.up },
-                        { values: ex.headed.ahead, color: c.up, dashed: true, endDot: true },
-                        { values: ex.headed.goal, color: c.warning, dashed: true },
-                      ]}
-                      labels={ex.headed.labels}
-                    />
-                  </View>
-                </Glimpse>
-                <View style={styles.widgets}>
-                  <View style={[styles.widget, { backgroundColor: c.card }]}>
-                    <Text variant="caption" color="secondary" weight="600">
-                      NET WORTH
-                    </Text>
-                    <Text variant="title3" rounded tabular style={{ marginTop: 2 }} numberOfLines={1} adjustsFontSizeToFit>
+                    <Text variant="largeTitle" rounded tabular style={styles.hero}>
                       {ex.money(ex.net)}
                     </Text>
-                    <Text variant="footnote" color="up" weight="600" tabular numberOfLines={1}>
-                      {ex.money(ex.monthChange, { signed: true })} this month
+                    <Text variant="subheadline" color="up" weight="600" tabular>
+                      {ex.money(ex.yearChange, { signed: true })} ({formatPercent(Math.abs(ex.yearRatio))})
+                      <Text variant="subheadline" color="secondary">
+                        {' '}Past Year
+                      </Text>
                     </Text>
-                    <View style={{ marginTop: 'auto' }}>
-                      <Sparkline points={ex.yearPoints} color={c.up} width={widgetWidth} />
+                    <View style={styles.bleed}>
+                      <LineChart points={ex.yearPoints} color={c.up} height={150} grid axis formatTicks={ex.ticks} />
                     </View>
-                  </View>
-                  <View style={[styles.widget, { backgroundColor: c.card }]}>
-                    <Text variant="caption" color="secondary" weight="600">
-                      {ex.monthName.toUpperCase()}
-                    </Text>
-                    <Text variant="title3" rounded tabular style={{ marginTop: 2 }} numberOfLines={1} adjustsFontSizeToFit>
-                      {ex.money(ex.spent)}
-                    </Text>
-                    <Text variant="footnote" color="up" weight="600" tabular numberOfLines={1}>
-                      Saved {ex.money(ex.saved)}
-                    </Text>
-                    <View style={[styles.meter, { backgroundColor: c.fill }]}>
-                      <View style={[styles.meterFill, { width: `${Math.round(ex.spentShare * 100)}%`, backgroundColor: c.bar }]} />
-                    </View>
-                  </View>
+                    {ex.rows.map((r, i) => (
+                      <View key={r.name} style={[styles.row, i > 0 && { borderTopColor: c.separator, borderTopWidth: StyleSheet.hairlineWidth }]}>
+                        <Text variant="body" style={{ flex: 1 }} numberOfLines={1}>
+                          {r.name}
+                        </Text>
+                        <Sparkline points={r.points} color={r.debt ? c.down : c.up} width={56} />
+                        <Text variant="body" tabular style={styles.rowValue} color={r.debt ? 'down' : 'text'}>
+                          {r.debt ? `−${ex.money(r.value)}` : ex.money(r.value)}
+                        </Text>
+                      </View>
+                    ))}
+                  </Glimpse>
                 </View>
-                <Text variant="footnote" color="secondary" align="center" style={{ marginTop: 8 }}>
-                  Home screen widgets
-                </Text>
+                <Caption title="Your whole net worth" text="Every account and debt in one number. Free, private, no bank login." />
               </View>
-              <Caption title="Go further with Pro" text="Insights and goals, widgets, iCloud sync, Excel export and Profiles." />
-            </View>
 
-            {/* 4 · Choose */}
-            <View style={[styles.page, pageStyle]}>
-              <View style={styles.visual}>
-                <Text variant="title1" align="center">
-                  What do you want to track?
-                </Text>
-                <Text variant="body" color="secondary" align="center" style={{ marginTop: 6, marginBottom: 22 }}>
-                  Tap one or both.
-                </Text>
-                <Choice c={c} title="Net Worth" text="Accounts, debts and where you’re headed" on={networth} onPress={() => toggle('networth')}>
-                  <View style={styles.choiceChart}>
-                    <LineChart points={ex.yearPoints} color={c.up} height={70} />
-                  </View>
-                </Choice>
-                <Choice c={c} title="Spending" text="What you spend and save each month" on={spending} onPress={() => toggle('spending')}>
-                  <BarChart bars={ex.bars.map((b) => ({ ...b, label: '' }))} height={70} />
-                </Choice>
-                <Text variant="footnote" color="secondary" align="center" style={{ marginTop: 4 }}>
-                  You can change this anytime in Settings.
-                </Text>
+              {/* 2 · Spending */}
+              <View style={[styles.page, pageStyle]}>
+                <View style={styles.visual} pointerEvents="none">
+                  <Glimpse c={c}>
+                    <Text variant="subheadline" color="secondary" weight="500">
+                      {ex.monthName}
+                    </Text>
+                    <View style={styles.pair}>
+                      <View>
+                        <Text variant="footnote" color="secondary">
+                          Earned
+                        </Text>
+                        <Text variant="title1" rounded tabular>
+                          {ex.money(ex.earned)}
+                        </Text>
+                      </View>
+                      <View>
+                        <Text variant="footnote" color="secondary">
+                          Spent
+                        </Text>
+                        <Text variant="title1" rounded tabular>
+                          {ex.money(ex.spent)}
+                        </Text>
+                      </View>
+                    </View>
+                    <Text variant="subheadline" color="up" weight="600" tabular>
+                      Saved {ex.money(ex.saved)} ({formatPercent(ex.savedShare)})
+                    </Text>
+                    <View style={styles.chartGap}>
+                      <BarChart bars={ex.bars} height={140} formatTick={ex.tick} />
+                    </View>
+                    {ex.categories.map((r, i) => (
+                      <View key={r.name} style={[styles.row, i > 0 && { borderTopColor: c.separator, borderTopWidth: StyleSheet.hairlineWidth }]}>
+                        <Text variant="body" style={{ flex: 1 }} numberOfLines={1}>
+                          {r.name}
+                        </Text>
+                        <Text variant="body" tabular style={styles.rowValue}>
+                          {ex.money(r.value)}
+                        </Text>
+                      </View>
+                    ))}
+                  </Glimpse>
+                </View>
+                <Caption title="See where it went" text="What you earn and spend, every month. Also free." />
               </View>
-            </View>
-          </ScrollView>
-        ) : null}
-      </View>
 
-      <View style={styles.dots}>
-        {Array.from({ length: PAGES }, (_, i) => (
-          <View key={i} style={[styles.dot, { backgroundColor: i === page ? c.text : c.tertiary }]} />
-        ))}
-      </View>
-      {last ? (
-        <Button title="Continue" onPress={finish} disabled={!networth && !spending} style={styles.button} />
+              {/* 3 · Pro: two Net Worth charts and one Spending chart from Insights */}
+              <View style={[styles.page, pageStyle]}>
+                <View style={styles.visual} pointerEvents="none">
+                  <Glimpse c={c} tight>
+                    <Text variant="footnote" color="secondary" weight="600">
+                      Where You’re Headed
+                    </Text>
+                    <Text variant="headline">$1M by {ex.reachYear}</Text>
+                    <View style={{ marginTop: 6 }}>
+                      <TrendChart
+                        count={ex.headed.count}
+                        height={proChart}
+                        series={[
+                          { values: ex.headed.past, color: c.up },
+                          { values: ex.headed.ahead, color: c.up, dashed: true, endDot: true },
+                          { values: ex.headed.goal, color: c.warning, dashed: true },
+                        ]}
+                        labels={ex.headed.labels}
+                      />
+                    </View>
+                  </Glimpse>
+                  <Glimpse c={c} tight>
+                    <Text variant="footnote" color="secondary" weight="600">
+                      Distribution Over Time
+                    </Text>
+                    <Text variant="headline">{ex.money(ex.net)} across {ex.dist.categories.length} categories</Text>
+                    <View style={{ marginTop: 8 }}>
+                      <StackedBars
+                        values={ex.dist.values}
+                        colors={catColors}
+                        labels={ex.dist.labels}
+                        selected={ex.dist.values.length - 1}
+                        below={ex.dist.debts}
+                        height={proChart}
+                      />
+                    </View>
+                  </Glimpse>
+                  <Glimpse c={c} tight>
+                    <Text variant="footnote" color="secondary" weight="600">
+                      Spending: This Year vs Last Year
+                    </Text>
+                    <Text variant="headline">{ex.yearsLine}</Text>
+                    <TrendKey
+                      items={[
+                        { label: `${ex.thisYear}, added up`, color: c.bar },
+                        { label: `${ex.thisYear - 1}, added up`, color: c.tertiary },
+                      ]}
+                    />
+                    <TrendChart
+                      count={12}
+                      height={proChart}
+                      series={[
+                        { values: ex.lastYearSoFar, color: c.tertiary },
+                        { values: ex.thisYearSoFar, color: c.bar, endDot: true },
+                      ]}
+                      labels={MONTH_LABELS}
+                    />
+                  </Glimpse>
+                </View>
+                <Caption title="Go further with Pro" text="See where you’re headed, what you own and how your spending is trending." />
+              </View>
+
+              {/* 4 · Widgets */}
+              <View style={[styles.page, pageStyle]}>
+                <View style={[styles.visual, { alignItems: 'center' }]} pointerEvents="none">
+                  <GlanceWidget snap={ex.widget} width={Math.min(inner - 16, GLANCE_SIZE.width, (height - 190) * (GLANCE_SIZE.width / GLANCE_SIZE.height))} />
+                </View>
+                <Caption title="On your Home Screen" text="Pro widgets show your net worth, spending and goal without opening the app." />
+              </View>
+
+              {/* 5 · Choose */}
+              <View style={[styles.page, pageStyle]}>
+                <View style={styles.visual}>
+                  <Text variant="title1" align="center">
+                    What do you want to track?
+                  </Text>
+                  <Text variant="body" color="secondary" align="center" style={{ marginTop: 6, marginBottom: 22 }}>
+                    Tap one or both.
+                  </Text>
+                  <Choice c={c} title="Net Worth" text="Accounts, debts and where you’re headed" on={networth} onPress={() => toggle('networth')}>
+                    <View style={styles.choiceChart}>
+                      <LineChart points={ex.yearPoints} color={c.up} height={70} />
+                    </View>
+                  </Choice>
+                  <Choice c={c} title="Spending" text="What you earn, spend and save each month" on={spending} onPress={() => toggle('spending')}>
+                    <BarChart bars={ex.bars.map((b) => ({ ...b, label: '' }))} height={70} />
+                  </Choice>
+                  <Text variant="footnote" color="secondary" align="center" style={{ marginTop: 4 }}>
+                    You can change this anytime in Settings.
+                  </Text>
+                </View>
+              </View>
+            </ScrollView>
+          ) : null}
+        </View>
+      )}
+
+      {explore ? null : (
+        <View style={styles.dots}>
+          {Array.from({ length: PAGES }, (_, i) => (
+            <View key={i} style={[styles.dot, { backgroundColor: i === page ? c.text : c.tertiary }]} />
+          ))}
+        </View>
+      )}
+      {explore ? (
+        <Button title="Explore the Example" onPress={finish} style={styles.button} />
+      ) : last ? (
+        <Button title="Continue" onPress={choose} disabled={!networth && !spending} style={styles.button} />
       ) : (
         <Button title="Next" onPress={() => goTo(page + 1)} style={styles.button} />
       )}
+    </Animated.View>
+  );
+}
+
+/**
+ * The first-open pages over the whole app until they're answered, the same
+ * way the lock screen covers it, so they fade straight into the tabs.
+ */
+export function FirstOpen() {
+  const asked = useSections().asked;
+  if (asked) return null;
+  return (
+    <View style={[StyleSheet.absoluteFill, { zIndex: 999 }]}>
+      <Welcome />
+    </View>
+  );
+}
+
+const MONTH_LABELS = [0, 3, 6, 9].map((i) => ({ index: i, text: MONTHS_SHORT[i] }));
+
+/** The step between the choice and the app: what the example is and how it goes away. */
+function Explore({ c, spendingOnly }: { c: Colors; spendingOnly: boolean }) {
+  const lines: { icon: Parameters<typeof Icon>[0]['name']; title: string; text: string }[] = [
+    {
+      icon: 'hand.tap',
+      title: 'Look around',
+      text: 'Scroll, drag across the charts and open Insights to see how it all works.',
+    },
+    {
+      icon: 'plus.circle',
+      title: spendingOnly ? 'Add your first month' : 'Add your first account',
+      text: 'The example steps aside as soon as your own numbers go in.',
+    },
+    {
+      icon: 'lock.fill',
+      title: 'Stays on your iPhone',
+      text: 'No bank login and no sign-up. Nothing leaves your iPhone unless you turn on iCloud sync.',
+    },
+  ];
+  return (
+    <View style={styles.explore}>
+      <View style={[styles.badge, { backgroundColor: c.tint }]}>
+        <Text variant="footnote" weight="700" color="#FFFFFF">
+          SAMPLE
+        </Text>
+      </View>
+      <Text variant="title1" align="center" style={{ marginTop: 16 }}>
+        Here’s an example to explore
+      </Text>
+      <Text variant="body" color="secondary" align="center" style={{ marginTop: 8, marginBottom: 28 }}>
+        Plainworth opens filled with made-up numbers, so you can see how it works before adding yours.
+      </Text>
+      {lines.map((l) => (
+        <View key={l.title} style={styles.exploreRow}>
+          <Icon name={l.icon} size={26} color={c.tint} />
+          <View style={{ flex: 1 }}>
+            <Text variant="headline">{l.title}</Text>
+            <Text variant="subheadline" color="secondary" style={{ marginTop: 2 }}>
+              {l.text}
+            </Text>
+          </View>
+        </View>
+      ))}
     </View>
   );
 }
 
 /** A piece of the app, framed like a card. */
-function Glimpse({ c, children }: { c: Colors; children: ReactNode }) {
-  return <View style={[styles.glimpse, { backgroundColor: c.card }]}>{children}</View>;
+function Glimpse({ c, tight, children }: { c: Colors; tight?: boolean; children: ReactNode }) {
+  return <View style={[styles.glimpse, tight && styles.tight, { backgroundColor: c.card }]}>{children}</View>;
 }
 
 function Caption({ title, text }: { title: string; text: string }) {
@@ -316,7 +440,6 @@ function useExample() {
     const series = buildSeries(data.snapshots, data.accounts, data.nwCategories, { signed: true });
     const yearPoints = sliceSeries(series, '1Y', today, { toToday: false });
     const year = seriesChange(yearPoints);
-    const monthChange = seriesChange(sliceSeries(series, '1M', today, { toToday: false })).delta;
     const perAccount = updatesByAccount(data.snapshots);
     const open = [...summaries.values()].filter((s) => !s.account.closed && s.balance > 0);
     const assets = open
@@ -332,7 +455,8 @@ function useExample() {
     }));
     const ticks = (values: number[]) => values.map(compact);
 
-    // Spending: the last full month, and the twelve months up to it.
+    // Spending: the last full month, and the twelve months up to it, earned
+    // behind spent like the Spending page.
     const cats = new Map(data.spendCategories.map((s) => [s.id, s]));
     const lastMonth = shiftMonth(currentMonthKey(), -1);
     const months = Array.from({ length: 12 }, (_, i) => shiftMonth(lastMonth, i - 11));
@@ -340,6 +464,7 @@ function useExample() {
     const latest = totals[totals.length - 1];
     const bars = totals.map((t, i) => ({
       value: t.expenses,
+      total: t.income > 0 ? t.income : undefined,
       label: formatMonth(months[i]).slice(0, 1),
     }));
     const categories = Object.entries(data.spend[lastMonth] ?? {})
@@ -375,13 +500,38 @@ function useExample() {
       ],
     };
 
+    // Distribution Over Time: the last six months.
+    const d = distribution(data, today, 'month', 6);
+    const dist = {
+      values: d.values,
+      debts: d.debts,
+      categories: d.categories,
+      labels: d.periods.map((p) => MONTHS_SHORT[p.month - 1]),
+    };
+
+    // Spending, this year against last, added up month by month.
+    const thisYear = parseDateKey(today).y;
+    const thisYearSoFar = spentSoFar(data, thisYear, today);
+    const lastYearSoFar = spentSoFar(data, thisYear - 1, today);
+    let at = -1;
+    thisYearSoFar.forEach((v, i) => {
+      if (v != null) at = i;
+    });
+    const diff = at >= 0 && lastYearSoFar[at] != null ? thisYearSoFar[at]! - lastYearSoFar[at]! : 0;
+    const yearsLine =
+      at < 0 || Math.abs(diff) < 100_00
+        ? 'About the same as last year'
+        : `${money(Math.abs(diff))} ${diff < 0 ? 'less' : 'more'} than last year`;
+
+    const preview = previewData();
+    const widget = widgetSnapshot({ ...preview, settings: { ...preview.settings, currency } }, today, false);
+
     return {
       money,
       net,
       yearPoints,
       yearChange: year.delta,
       yearRatio: year.ratio,
-      monthChange,
       rows,
       ticks,
       tick: compact,
@@ -389,11 +539,17 @@ function useExample() {
       spent: latest.expenses,
       earned: latest.income,
       saved: Math.max(latest.net, 0),
-      spentShare: latest.income > 0 ? Math.min(latest.expenses / latest.income, 1) : 0.6,
+      savedShare: latest.income > 0 ? Math.max(latest.net, 0) / latest.income : 0,
       bars,
       categories,
       reachYear,
       headed,
+      dist,
+      thisYear,
+      thisYearSoFar,
+      lastYearSoFar,
+      yearsLine,
+      widget,
     };
   }, []);
 }
@@ -403,20 +559,21 @@ const styles = StyleSheet.create({
   page: { paddingHorizontal: layout.margin },
   visual: { flex: 1, justifyContent: 'center' },
   glimpse: { borderRadius: 24, padding: 18, overflow: 'hidden' },
+  tight: { padding: 14, borderRadius: 20, marginBottom: 10 },
   hero: { fontSize: 34, lineHeight: 41, fontWeight: '700' },
+  pair: { flexDirection: 'row', gap: 28, marginTop: 6, marginBottom: 4 },
   bleed: { marginTop: 10, marginHorizontal: -18 },
   chartGap: { marginTop: 14 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 9 },
   rowValue: { minWidth: 90, textAlign: 'right' },
-  caption: { paddingTop: 20, paddingBottom: 8, paddingHorizontal: 8 },
-  widgets: { flexDirection: 'row', gap: 12, marginTop: 12 },
-  widget: { flex: 1, aspectRatio: 1, borderRadius: 22, padding: 14, justifyContent: 'space-between' },
-  meter: { height: 8, borderRadius: 4, overflow: 'hidden' },
-  meterFill: { height: 8, borderRadius: 4 },
+  caption: { paddingTop: 16, paddingBottom: 8, paddingHorizontal: 8 },
   choice: { borderRadius: 20, borderWidth: 2, padding: 16, marginBottom: 12 },
   choiceTop: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, marginBottom: 10 },
   choiceChart: { marginHorizontal: -16 },
   tick: { width: 26, height: 26, borderRadius: 13, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
+  explore: { flex: 1, justifyContent: 'center', paddingHorizontal: layout.margin + 8 },
+  badge: { alignSelf: 'center', borderRadius: 8, paddingHorizontal: 10, paddingVertical: 4 },
+  exploreRow: { flexDirection: 'row', gap: 16, alignItems: 'flex-start', marginBottom: 22 },
   dots: { flexDirection: 'row', justifyContent: 'center', gap: 8, marginVertical: 14 },
   dot: { width: 7, height: 7, borderRadius: 3.5 },
   button: { height: 52, borderRadius: 26 },

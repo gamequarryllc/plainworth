@@ -81,7 +81,9 @@ links+=(
   "welcome-1|plainworth:///welcome-preview?page=1"
   "welcome-2|plainworth:///welcome-preview?page=2"
   "welcome-3|plainworth:///welcome-preview?page=3"
-  "welcome-3-picked|plainworth:///welcome-preview?page=3&pick=1"
+  "welcome-4|plainworth:///welcome-preview?page=4"
+  "welcome-4-picked|plainworth:///welcome-preview?page=4&pick=1"
+  "welcome-5|plainworth:///welcome-preview?page=5"
   "share|plainworth:///share"
   "export|plainworth:///export"
 )

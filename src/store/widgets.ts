@@ -15,7 +15,8 @@ import { sampleData } from './sample';
 let last = '';
 let timer: ReturnType<typeof setTimeout> | null = null;
 
-function previewData() {
+/** Made-up numbers for the widgets of someone without Pro (and the first-open pages). */
+export function previewData() {
   const sample = sampleData();
   const year = new Date().getFullYear();
   const { currency } = currentData().settings;
