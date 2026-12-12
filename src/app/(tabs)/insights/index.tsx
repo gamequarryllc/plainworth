@@ -567,16 +567,11 @@ function HeadedCard({
   const now = history[history.length - 1];
   const current = now.end;
   const base = growthOf(outlook, mix);
-  // Before there's a pace (2 finished months) or a typed monthly amount, the
-  // projection is growth alone: Investments at the Growth rate, after inflation.
   const own = makePlan(current, pace, outlook, mix);
-  const growthOnly = own == null;
-  const plan: Plan = own ?? {
-    ...base,
-    monthly: 0,
-    source: "pace",
-    earned: 0,
-  };
+  // Before there's a pace (2 finished months) or a typed monthly amount, show
+  // only the goal side. Growth alone made goals look decades away (Alex, Dec 12).
+  if (own == null) return <HeadedWaiting current={current} year={now.year} />;
+  const plan: Plan = own;
   const status = goal
     ? goalStatus(goal, birthYear, current, plan, base, now.year, now.month)
     : null;
@@ -678,8 +673,8 @@ function HeadedCard({
     } else {
       sentence =
         reached != null
-          ? `${target} ${when(reached)} ${growthOnly ? "with growth alone" : "at your pace"}.`
-          : `${target} is over 50 years away ${growthOnly ? "with growth alone" : "at your pace"}.`;
+          ? `${target} ${when(reached)} at your pace.`
+          : `${target} is over 50 years away at your pace.`;
     }
   } else {
     const lead =
@@ -717,7 +712,7 @@ function HeadedCard({
           : mix.invested > 0
             ? `Assumes investments growing ${ratePercent(outlook.yearlyGrowth)} a year, less ${ratePercent(outlook.inflation)} inflation.`
             : growth;
-  const note = `${assumes}${growthOnly ? " Your own pace joins in after 2 months of balances." : ""} In today’s money. A direction, not a promise.`;
+  const note = `${assumes} In today’s money. A direction, not a promise.`;
 
   const dueIndex =
     picked === "goal" && status?.due != null && !late
@@ -726,7 +721,7 @@ function HeadedCard({
   const headline = dueIndex != null ? path[dueIndex] : projected;
   const unit =
     dueIndex != null
-      ? `${growthOnly ? "with growth" : "at your pace"} by ${status!.dueYear}`
+      ? `at your pace by ${status!.dueYear}`
       : inYears(ahead);
   // Dragging shows the month and amount by the finger; the big number stays.
   const tip = (i: number) => {
@@ -778,7 +773,7 @@ function HeadedCard({
         items={[
           { label: "Your net worth", color: c.up },
           {
-            label: growthOnly ? "Growth only, for now" : "At your pace",
+            label: "At your pace",
             color: c.up,
             dashed: true,
           },
@@ -849,6 +844,94 @@ function HeadedCard({
           />
         </View>
       )}
+    </InsightCard>
+  );
+}
+
+/**
+ * Where You're Headed before there's a pace: only the goal, with no chart and
+ * no years, since a projection from one month of balances means little.
+ */
+function HeadedWaiting({ current, year }: { current: number; year: number }) {
+  const c = useColors();
+  const lock = useLock();
+  const money = lock.money;
+  const short = (cents: number) =>
+    money(cents, { whole: true, compact: Math.abs(cents) >= 1_000_000_00 });
+  const goal = useStore((s) => s.settings.goal);
+  const birthYear = useStore((s) => s.settings.birthYear);
+  const dueYear = goal ? goalYear(goal, birthYear) : null;
+  const late = dueYear != null && dueYear < year;
+  const progress = goal
+    ? goal.amount > 0
+      ? Math.min(Math.max(current / goal.amount, 0), 1)
+      : 1
+    : 0;
+  const byWhen =
+    goal?.age != null && birthYear != null
+      ? `by age ${goal.age}`
+      : dueYear != null
+        ? `by ${dueYear}`
+        : "";
+
+  let sentence: string;
+  if (!goal) {
+    sentence = "Set a goal, like $1M by 50, and see how far along you are.";
+  } else if (progress >= 1) {
+    sentence = `You reached ${short(goal.amount)}. Time for a bigger goal?`;
+  } else if (late) {
+    sentence = `Your ${short(goal.amount)} date has passed. Pick a new one.`;
+  } else {
+    sentence = `${short(goal.amount - current)} to go to ${short(goal.amount)}${byWhen ? ` ${byWhen}` : ""}.`;
+  }
+
+  return (
+    <InsightCard
+      label="Where You’re Headed"
+      sentence={lock.text(
+        sentence,
+        "See what your net worth could be in 1 to 30 years, in today’s money, and set a goal like $1M by 50.",
+      )}
+      {...lock.card}
+      note="The projection uses your own pace, how much your net worth goes up each month, so it waits for 2 months of balances."
+    >
+      {goal && !late ? (
+        <View style={styles.goal}>
+          <View style={[styles.goalTrack, { backgroundColor: c.fill }]}>
+            <View
+              style={[
+                styles.goalFill,
+                {
+                  width: `${Math.max(progress * 100, 1.5)}%`,
+                  backgroundColor: c.warning,
+                },
+              ]}
+            />
+          </View>
+          <View style={styles.goalRow}>
+            <Text
+              variant="footnote"
+              color="secondary"
+              numberOfLines={1}
+              style={styles.goalText}
+            >
+              {`${lock.locked ? "••" : Math.floor(progress * 100)}% of the way to ${short(goal.amount)}`}
+            </Text>
+            <GoalLink title="Edit Goal" onPress={() => router.push("/goal")} />
+          </View>
+        </View>
+      ) : (
+        <View style={styles.goalRow}>
+          <GoalLink
+            title={late ? "Pick a New Date" : "Set a Goal"}
+            icon="flag"
+            onPress={() => router.push("/goal")}
+          />
+        </View>
+      )}
+      <Text variant="footnote" color="secondary" style={styles.waitLine}>
+        Your projection appears after 2 months of balances.
+      </Text>
     </InsightCard>
   );
 }
@@ -1750,6 +1833,7 @@ const styles = StyleSheet.create({
     flexShrink: 1,
     marginLeft: 5,
   },
+  waitLine: { marginTop: 12 },
   todays: {
     marginTop: -6,
     marginBottom: 10,
