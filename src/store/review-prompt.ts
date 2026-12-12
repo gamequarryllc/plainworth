@@ -1,7 +1,7 @@
-import Constants from 'expo-constants';
 import * as StoreReview from 'expo-store-review';
 import { Platform } from 'react-native';
 
+import { appVersion } from '@/lib/app-version';
 import { storage } from '@/lib/storage';
 
 /**
@@ -28,7 +28,7 @@ interface ReviewState {
   asked: boolean;
 }
 
-const version = Constants.expoConfig?.version ?? '';
+const version = appVersion();
 
 /** True while this is the very first time the app has been opened on this phone. */
 let firstLaunch = true;

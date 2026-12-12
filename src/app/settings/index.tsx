@@ -1,4 +1,4 @@
-import Constants, { ExecutionEnvironment } from 'expo-constants';
+import Constants from 'expo-constants';
 import * as Device from 'expo-device';
 import { router } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
@@ -11,6 +11,7 @@ import { ProBadge } from '@/components/pro-badge';
 import { Screen } from '@/components/screen';
 import { Text } from '@/components/text';
 import { TimeField } from '@/components/time-field';
+import { appBuild, appVersion } from '@/lib/app-version';
 import { authenticate, biometricLabel, canAuthenticate, systemAppLock } from '@/lib/auth';
 import { dayNumber, formatDate, todayKey } from '@/lib/dates';
 import { choose, confirm, notify } from '@/lib/dialogs';
@@ -495,9 +496,9 @@ function Reminders() {
 /** Opens Mail with the address, subject and app version filled in. Nothing is sent until the person sends it. */
 function sendFeedback() {
   // In Expo Go the native build number is Expo Go's own, not Plainworth's.
-  const build = Constants.executionEnvironment === ExecutionEnvironment.StoreClient ? null : Constants.nativeBuildVersion;
+  const build = appBuild();
   const url = feedbackMailto({
-    version: Constants.expoConfig?.version,
+    version: appVersion(),
     build,
     device: Device.modelName,
     system: Device.osName && Device.osVersion ? `${Device.osName} ${Device.osVersion}` : null,
@@ -515,19 +516,13 @@ function backupStatus(last: DateKey | undefined): string {
   return `Last backed up ${days} days ago.`;
 }
 
-/** The installed version (the build sets it, so it can be newer than app.json's). Expo Go reports its own, so not there. */
-function appVersion(): string {
-  const native = Constants.executionEnvironment === ExecutionEnvironment.StoreClient ? null : Constants.nativeApplicationVersion;
-  return native ?? Constants.expoConfig?.version ?? '';
-}
-
 /** The closing note: why Plainworth is safe to trust with your numbers. */
 function PrivacyNote() {
   const c = useColors();
   const syncOn = useSync((s) => s.on);
   // TestFlight builds also show the build number, to tell which build is installed.
   const testStore = useProStore((s) => s.testStore);
-  const build = testStore && Constants.nativeBuildVersion ? ` (${Constants.nativeBuildVersion})` : '';
+  const build = testStore && appBuild() ? ` (${appBuild()})` : '';
   return (
     <View style={styles.privacy}>
       <Icon name="lock.shield.fill" size={30} color={c.secondary} />

@@ -1,6 +1,6 @@
-import Constants, { ExecutionEnvironment } from 'expo-constants';
 import { create } from 'zustand';
 
+import { appBuild, appVersion } from '@/lib/app-version';
 import { isTestStore } from '@/lib/purchases';
 import { storage } from '@/lib/storage';
 import { STORE_SHOTS } from '@/lib/store-shots';
@@ -20,13 +20,6 @@ const BUILD_KEY = 'plainworth.lastBuild';
 /** Written on the very first launch (see review-prompt). Missing means this is it, or an install from before 1.2. */
 const LAUNCHED = 'plainworth.launched';
 
-/** The installed version (the build sets it, so it can be newer than app.json's). Expo Go reports its own. */
-export function installedVersion(): string {
-  const native =
-    Constants.executionEnvironment === ExecutionEnvironment.StoreClient ? null : Constants.nativeApplicationVersion;
-  return native ?? Constants.expoConfig?.version ?? '';
-}
-
 export const useWhatsNew = create<{ release: WhatsNewRelease | null }>(() => ({ release: null }));
 
 /**
@@ -37,9 +30,9 @@ export const useWhatsNew = create<{ release: WhatsNewRelease | null }>(() => ({ 
  */
 export function checkWhatsNew() {
   if (STORE_SHOTS) return;
-  const current = installedVersion();
+  const current = appVersion();
   if (!current) return;
-  const build = Constants.nativeBuildVersion ?? '';
+  const build = appBuild() ?? '';
   let lastSeen: string | null;
   let lastBuild: string | null;
   let launchedBefore: boolean;
