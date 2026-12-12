@@ -26,7 +26,7 @@ import { ChangeBars } from './change-bars';
 import { DebtChart } from './debt-chart';
 import { InsightCard } from './insight-card';
 import { Sparkline } from './sparkline';
-import { YearPills } from './pills';
+import { YearPager } from './year-pager';
 import { Text } from './text';
 
 /**
@@ -134,30 +134,34 @@ export function MonthlyChangeCard({ lock }: { lock: Lock }) {
     <InsightCard
       label="Monthly Change"
       sentence={lock.text(sentence, 'See how much your net worth went up or down each month.')}
-      note="How much your net worth went up or down this month. A new account counts from its first balance, so adding one isn’t growth. Tap a bar to see that month. The dashed line is the average of the finished months."
+      note="How much your net worth went up or down this month. A new account counts from its first balance, so adding one isn’t growth. Tap a bar to see that month, or swipe for other years. The dashed line is the average of the finished months."
       headline={{ value, color, line }}
       {...lock.card}>
-      {lock.locked ? null : (
-        <YearPills
-          years={years}
-          value={year}
-          onChange={(v) => {
-            setPicked(v);
-            setSelected(null);
-          }}
-        />
-      )}
-      <ChangeBars
-        bars={y.months.map((m, i) => ({
-          value: m?.change ?? null,
-          label: MONTHS_SHORT[i][0],
-          faded: m != null && !m.finished,
-          accessibilityLabel: m ? `${MONTHS[i]}, ${money(m.change, { whole: true, signed: true })}` : MONTHS[i],
-        }))}
-        selected={selected}
-        onSelect={lock.locked ? undefined : setSelected}
-        average={y.counted >= 3 ? y.average : null}
-        formatTick={lock.locked ? undefined : (v) => money(v, { whole: true, compact: true })}
+      <YearPager
+        years={years}
+        value={year}
+        onChange={(v) => {
+          setPicked(v);
+          setSelected(null);
+        }}
+        locked={lock.locked}
+        render={(yr) => {
+          const ym = yr === year ? y : changeYear(history, yr);
+          return (
+            <ChangeBars
+              bars={ym.months.map((m, i) => ({
+                value: m?.change ?? null,
+                label: MONTHS_SHORT[i][0],
+                faded: m != null && !m.finished,
+                accessibilityLabel: m ? `${MONTHS[i]}, ${money(m.change, { whole: true, signed: true })}` : MONTHS[i],
+              }))}
+              selected={yr === year ? selected : null}
+              onSelect={lock.locked || yr !== year ? undefined : setSelected}
+              average={ym.counted >= 3 ? ym.average : null}
+              formatTick={lock.locked ? undefined : (v) => money(v, { whole: true, compact: true })}
+            />
+          );
+        }}
       />
     </InsightCard>
   );
@@ -364,10 +368,17 @@ export function BiggestMoversCard({ lock }: { lock: Lock }) {
       sentence={lock.text(sentence, 'See which accounts moved your net worth the most.')}
       note="How much each account added to or took from your net worth. Paying down a debt adds. A new account counts from its first balance."
       {...lock.card}>
-      {lock.locked ? null : <YearPills years={years} value={year} onChange={setPicked} />}
-      {top.map((m, i) => (
-        <MoverRow key={m.account.id} mover={m} lock={lock} first={i === 0} />
-      ))}
+      <YearPager
+        years={years}
+        value={year}
+        onChange={setPicked}
+        locked={lock.locked}
+        render={(yr) =>
+          (yr === year ? top : topMovers(movers(data, yr, today))).map((m, i) => (
+            <MoverRow key={m.account.id} mover={m} lock={lock} first={i === 0} />
+          ))
+        }
+      />
     </InsightCard>
   );
 }

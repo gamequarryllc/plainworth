@@ -1,4 +1,4 @@
-import type { ComponentProps, ReactNode } from 'react';
+import type { ComponentProps } from 'react';
 
 import type { FormatMoney } from '@/hooks/use-money';
 import { formatPercent, MASK } from '@/lib/money';
@@ -6,6 +6,7 @@ import type { CategoryTotal } from '@/lib/spending';
 import { useColors } from '@/theme';
 
 import { InsightCard, RankRow } from './insight-card';
+import { YearPager } from './year-pager';
 
 /**
  * What was earned over a year, by source, biggest first: an Insights card.
@@ -18,7 +19,7 @@ export function IncomeSources({
   sentence = (answer) => answer,
   card,
   masked,
-  years,
+  pager,
 }: {
   totals: CategoryTotal[];
   /** "this year" or "in 2025". */
@@ -28,12 +29,29 @@ export function IncomeSources({
   sentence?: (answer: string, teaser: string) => string;
   card?: Partial<ComponentProps<typeof InsightCard>>;
   masked?: boolean;
-  /** A row to pick the year, drawn above the sources. */
-  years?: ReactNode;
+  /** Swipe sideways through these years (newest first); `totals` is `value`'s. */
+  pager?: {
+    years: number[];
+    value: number;
+    onChange: (year: number) => void;
+    locked?: boolean;
+    totalsFor: (year: number) => CategoryTotal[];
+  };
 }) {
   const c = useColors();
   if (!totals.length) return null;
   const sum = totals.reduce((a, t) => a + t.total, 0);
+  const rows = (list: CategoryTotal[]) =>
+    list.map((t) => (
+      <RankRow
+        key={t.category.id}
+        title={t.category.name}
+        value={money(t.total, { whole: true })}
+        share={t.share / list[0].share}
+        color={c.up}
+        note={masked ? MASK : formatPercent(t.share)}
+      />
+    ));
   return (
     <InsightCard
       label="Income"
@@ -42,17 +60,17 @@ export function IncomeSources({
         'See what you earned this year, by source.',
       )}
       {...card}>
-      {years}
-      {totals.map((t) => (
-        <RankRow
-          key={t.category.id}
-          title={t.category.name}
-          value={money(t.total, { whole: true })}
-          share={t.share / totals[0].share}
-          color={c.up}
-          note={masked ? MASK : formatPercent(t.share)}
+      {pager ? (
+        <YearPager
+          years={pager.years}
+          value={pager.value}
+          onChange={pager.onChange}
+          locked={pager.locked}
+          render={(y) => rows(y === pager.value ? totals : pager.totalsFor(y))}
         />
-      ))}
+      ) : (
+        rows(totals)
+      )}
     </InsightCard>
   );
 }
