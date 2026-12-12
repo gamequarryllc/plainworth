@@ -9,6 +9,7 @@ import { configureReanimatedLogger, ReanimatedLogLevel } from 'react-native-rean
 
 import { LockGate } from '@/components/lock-gate';
 import { FirstOpen } from '@/components/welcome';
+import { WhatsNew } from '@/components/whats-new';
 import { useStackOptions } from '@/components/stack-options';
 import { syncReminders, useReminderTaps } from '@/lib/notifications';
 import { STORE_SHOTS } from '@/lib/store-shots';
@@ -19,6 +20,7 @@ import { hideSample } from '@/store/sample-hidden';
 import { getSections, useSections, type Sections } from '@/store/sections';
 import { noteLaunch } from '@/store/review-prompt';
 import { startSync } from '@/store/sync';
+import { checkWhatsNew } from '@/store/whats-new';
 import { startWidgets, syncWidgets } from '@/store/widgets';
 import { useColors } from '@/theme';
 
@@ -50,6 +52,8 @@ export default function RootLayout() {
   const stackOptions = useStackOptions();
 
   useEffect(() => {
+    // Before noteLaunch, which marks this launch as not the first.
+    checkWhatsNew();
     noteLaunch();
     startPro();
     startSync();
@@ -105,8 +109,10 @@ export default function RootLayout() {
           <Stack.Screen name="emergency-fund" options={modal} />
           <Stack.Screen name="import" options={modal} />
           <Stack.Screen name="welcome-preview" options={{ presentation: 'fullScreenModal', headerShown: false }} />
+          <Stack.Screen name="whats-new-preview" options={{ presentation: 'fullScreenModal', headerShown: false }} />
         </Stack>
         <FirstOpen />
+        <WhatsNew />
         <LockGate />
         <StatusBar style="auto" />
       </ThemeProvider>
