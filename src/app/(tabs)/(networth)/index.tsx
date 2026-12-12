@@ -333,7 +333,7 @@ function NetWorthScreen({ sample }: { sample?: boolean }) {
   return (
     <Screen
       large
-      collapse="Net Worth"
+      collapse
       left={tabButtons}
       right={sample ? [addButton] : right}
       atEnd={shotDebts}
