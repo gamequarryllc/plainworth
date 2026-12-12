@@ -119,6 +119,7 @@ export function TrendHeader({
           onScrub={onScrub}
           tip={tip}
           axis
+          reveal={range}
         />
       ) : null}
       <RangePicker value={range} onChange={(r) => updateSettings({ nwRange: r })} />

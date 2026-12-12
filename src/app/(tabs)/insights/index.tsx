@@ -1,6 +1,7 @@
 import { router, useLocalSearchParams } from "expo-router";
 import { useContext, useState, type ReactElement, type ReactNode } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
+import Animated, { FadeIn } from "react-native-reanimated";
 
 import { BarChart } from "@/components/bar-chart";
 import {
@@ -198,7 +199,10 @@ function InsightsScreen({ sample }: { sample?: boolean }) {
           style={styles.parts}
         />
       ) : null}
-      {part === "networth" ? <NetWorth /> : <Spending />}
+      {/* Switching between the two fades the new cards in rather than snapping. */}
+      <Animated.View key={part} entering={FadeIn.duration(220)}>
+        {part === "networth" ? <NetWorth /> : <Spending />}
+      </Animated.View>
       <PreviewFooter />
     </Screen>
   );

@@ -6,6 +6,10 @@
 #
 #   tools/ui_review.sh [out folder]
 #
+# REVIEW_ONLY (optional, comma separated, like "nw,settings") photographs just the
+# screens whose names start with one of those, on the SE and the big iPhone in
+# dark and light, which takes minutes instead of the whole review.
+#
 # Nothing is signed and nothing is uploaded here.
 set -euo pipefail
 
@@ -70,12 +74,28 @@ links=(
   "welcome-5|plainworth:///welcome-preview?page=5"
 )
 
+if [ -n "${REVIEW_ONLY:-}" ]; then
+  IFS=',' read -r -a want <<< "$REVIEW_ONLY"
+  kept=()
+  for l in "${links[@]}"; do
+    for w in "${want[@]}"; do
+      w="$(echo "$w" | xargs)"
+      if [ -n "$w" ] && [[ "${l%%|*}" == "$w"* ]]; then kept+=("$l"); break; fi
+    done
+  done
+  [ ${#kept[@]} -gt 0 ] || { echo "No screen names start with: $REVIEW_ONLY" >&2; exit 1; }
+  links=("${kept[@]}")
+fi
+
 # config name, device type, appearance, text size
 configs=(
   "max-dark|$big|dark|large"
   "max-light|$big|light|large"
   "se-dark|$small|dark|large"
 )
+if [ -n "${REVIEW_ONLY:-}" ]; then
+  configs=("se-dark|$small|dark|large" "se-light|$small|light|large" "max-dark|$big|dark|large")
+fi
 for cfg in "${configs[@]}"; do
   IFS='|' read -r cname dev look size <<< "$cfg"
   say "$cname"
