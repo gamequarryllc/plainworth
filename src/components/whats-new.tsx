@@ -113,11 +113,9 @@ function ItemPage({ item, width, height }: { item: WhatsNewItem; width: number; 
         </Text>
       </View>
       <View style={styles.pictureArea} pointerEvents="none">
-        <View style={[styles.frame, { borderColor: c.separator, backgroundColor: c.background }]}>
-          <SampleData>
-            <Picture which={item.picture} />
-          </SampleData>
-        </View>
+        <SampleData>
+          <Picture which={item.picture} />
+        </SampleData>
         <Text variant="caption" color="tertiary" align="center" style={{ marginTop: 6 }}>
           Example numbers
         </Text>
@@ -141,7 +139,7 @@ function Picture({ which }: { which: WhatsNewPicture }) {
       return <BiggestMoversCard lock={lock} />;
     case 'show-switches':
       return (
-        <View style={{ paddingVertical: 8 }}>
+        <View>
           <Section header="Show" footer="Hidden tabs keep their data. Net Worth or Spending always stays on.">
             <Row title="Net Worth" accessory={<Switch value disabled />} />
             <Row title="Spending" accessory={<Switch value={false} />} />
@@ -195,7 +193,6 @@ const styles = StyleSheet.create({
   tag: { borderRadius: 6, paddingHorizontal: 7, paddingVertical: 2 },
   tagText: { letterSpacing: 0.5 },
   pictureArea: { flex: 1, justifyContent: 'center', paddingVertical: 12 },
-  frame: { marginHorizontal: layout.margin, borderRadius: 22, borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden', paddingVertical: 4 },
   dots: { flexDirection: 'row', justifyContent: 'center', gap: 8, marginVertical: 12 },
   dot: { width: 7, height: 7, borderRadius: 3.5 },
   button: { height: 52, borderRadius: 26, marginHorizontal: layout.margin },
