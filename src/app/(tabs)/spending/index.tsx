@@ -15,6 +15,7 @@ import { useMoney } from '@/hooks/use-money';
 import { currentMonthKey, MONTHS, MONTHS_SHORT, parseMonthKey } from '@/lib/dates';
 import { fitMoney, formatPercent, MASK, roundsToZero } from '@/lib/money';
 import { earnedTotals, yearSummary } from '@/lib/spending';
+import { pageTitle } from '@/lib/name';
 import { useStore } from '@/store';
 import { layout, useColors } from '@/theme';
 
@@ -38,6 +39,7 @@ function SpendingScreen({ sample }: { sample?: boolean }) {
   const spend = useStore((s) => s.spend);
   const spendCategories = useStore((s) => s.spendCategories);
   const hidden = useStore((s) => s.settings.hideAmounts);
+  const name = useStore((s) => s.settings.name);
   const currency = useStore((s) => s.settings.currency);
   const now = parseMonthKey(currentMonthKey());
   const [pickedYear, setYear] = useState(now.year);
@@ -149,7 +151,7 @@ function SpendingScreen({ sample }: { sample?: boolean }) {
       ) : null}
       <>
         {/* Same as Net Worth: chart on top, the number under it docks at the top as you scroll. */}
-        <CollapseChart title="Spending">
+        <CollapseChart title={pageTitle('Spending', sample ? undefined : name)}>
           {/* Swipe the chart sideways for earlier years, the way the Insights charts work. */}
           <YearPager
             style={styles.chart}

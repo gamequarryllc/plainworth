@@ -1,6 +1,6 @@
 /**
- * The name people can add in Settings, which shows as "Alex’s Net Worth" above
- * the balance and goes on images they share.
+ * The name people can add in Settings, which shows in the page titles
+ * ("Alex’s Net Worth", "Alex’s Spending") and goes on images they share.
  */
 
 /** Longest name the Settings field takes. */
@@ -16,10 +16,19 @@ export function possessive(name: string): string {
 }
 
 /**
- * The small line above the balance on Net Worth: "Alex’s Net Worth", or
- * nothing without a name (the tab itself says Net Worth).
+ * "Alex’s Net Worth" with a name set, or undefined without one.
  */
 export function netWorthLabel(name: string | undefined): string | undefined {
   const full = cleanName(name);
   return full ? `${possessive(full)} Net Worth` : undefined;
+}
+
+/**
+ * The big title on a tab's page: "Alex’s Net Worth" / "Alex’s Spending" with
+ * a name set, otherwise just "Net Worth" / "Spending". Both tabs use this so
+ * they always read the same way.
+ */
+export function pageTitle(page: 'Net Worth' | 'Spending', name: string | undefined): string {
+  const full = cleanName(name);
+  return full ? `${possessive(full)} ${page}` : page;
 }

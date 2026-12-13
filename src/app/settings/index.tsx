@@ -18,7 +18,7 @@ import { choose, confirm, notify } from '@/lib/dialogs';
 import { FEEDBACK_EMAIL, feedbackMailto } from '@/lib/feedback';
 import { haptics } from '@/lib/haptics';
 import { CURRENCIES } from '@/lib/money';
-import { cleanName, NAME_MAX, netWorthLabel } from '@/lib/name';
+import { cleanName, NAME_MAX, netWorthLabel, pageTitle } from '@/lib/name';
 import { profileLabel, PROFILE_MAX } from '@/lib/profiles';
 import { askForReminders, reminderPermission, type ReminderPermission } from '@/lib/notifications';
 import { pickTextFile } from '@/lib/pick-file';
@@ -591,8 +591,8 @@ function YourName({ profiles }: { profiles: ReactNode }) {
 
 function nameFooter(raw: string): string {
   const label = netWorthLabel(raw);
-  if (!label) return 'Add your name to show a line like “Sam’s Net Worth” above your balance.';
-  return `“${label}” shows above your balance on Net Worth, and on images you share.`;
+  if (!label) return 'Add your name to show titles like “Sam’s Net Worth” and “Sam’s Spending”.';
+  return `“${label}” and “${pageTitle('Spending', raw)}” show as page titles, and on images you share.`;
 }
 
 const styles = StyleSheet.create({

@@ -25,7 +25,7 @@ import {
 import { haptics } from "@/lib/haptics";
 import { liveCurrencySupported } from "@/lib/metals";
 import { STORE_SHOTS } from "@/lib/store-shots";
-import { netWorthLabel } from "@/lib/name";
+import { pageTitle } from "@/lib/name";
 import { formatPercent } from "@/lib/money";
 import {
   buildSeries,
@@ -83,7 +83,7 @@ function NetWorthScreen({ sample }: { sample?: boolean }) {
   const name = useStore((s) => s.settings.name);
   // The made-up sample isn't anyone's: it never goes under a person's or a profile's name.
   // No big title: the tab says Net Worth. A name, if added, shows small above the balance.
-  const label = sample ? undefined : netWorthLabel(name);
+  const title = pageTitle("Net Worth", sample ? undefined : name);
   const updateSettings = useStore((s) => s.updateSettings);
   // App Store screenshot builds: plainworth:///?shot=debts opens at the debts.
   const shot = useLocalSearchParams<{ shot?: string }>().shot;
@@ -353,7 +353,7 @@ function NetWorthScreen({ sample }: { sample?: boolean }) {
         />
       ) : null}
       <>
-        <TrendHeader title={label ?? "Net Worth"} current={totals.net} series={series} hideChange />
+        <TrendHeader title={title} current={totals.net} series={series} hideChange />
 
         {view === "categories" ? categorySections : accountSections}
       </>
