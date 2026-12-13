@@ -39,7 +39,7 @@ export const RELEASES: WhatsNewRelease[] = [
         kind: 'new',
         where: 'Insights › Net Worth',
         title: 'Monthly Change',
-        text: 'How much your net worth went up or down this month, now first in Insights. Tap a bar to see any month.',
+        text: 'How much your net worth moved this month. Tap a month to see it, or show it as bars, a climb or a list.',
         picture: 'monthly-change',
         pro: true,
       },

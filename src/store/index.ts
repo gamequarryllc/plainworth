@@ -472,7 +472,7 @@ export const SampleContext = createContext(false);
 let sampleStore: UseBoundStore<StoreApi<Store>> | null = null;
 
 /** Settings that only change how things are shown, which work in the sample too. */
-const SAMPLE_VIEW_SETTINGS = new Set<string>(['nwRange', 'nwView', 'nwSort', 'payoffOrder']);
+const SAMPLE_VIEW_SETTINGS = new Set<string>(['nwRange', 'nwView', 'nwSort', 'payoffOrder', 'changeView']);
 
 /**
  * What a sample preview reads instead of the real data: made-up accounts and

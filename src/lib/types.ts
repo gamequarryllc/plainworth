@@ -148,6 +148,9 @@ export interface EmergencyFund {
   months: number;
 }
 
+/** The ways Monthly Change can be drawn: bars from zero, a climb from where the year started, or a list of months. */
+export type ChangeView = 'bars' | 'climb' | 'list';
+
 export interface Settings {
   currency: string;
   /** Optional, for "Alex’s Net Worth" and shared images. Empty means none was given or it was cleared. */
@@ -159,6 +162,8 @@ export interface Settings {
   payoffOrder: PayoffOrder;
   /** Sort By on the Net Worth list. Missing in older data, which means highest value first. */
   nwSort?: NWSort;
+  /** How Monthly Change on Insights is drawn. Missing means bars. */
+  changeView?: ChangeView;
   /** The day of the last backup, shown in Settings. */
   lastBackup?: DateKey;
   reminder: Reminder;

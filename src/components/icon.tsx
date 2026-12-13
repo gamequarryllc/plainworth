@@ -48,6 +48,7 @@ const MATERIAL: Partial<Record<SFSymbol, MaterialName>> = {
   'chart.line.uptrend.xyaxis': 'show_chart',
   'chart.bar': 'bar_chart',
   'chart.bar.fill': 'bar_chart',
+  'chart.bar.xaxis.ascending': 'waterfall_chart',
   'chart.pie': 'pie_chart',
   'chart.pie.fill': 'pie_chart',
   creditcard: 'credit_card',

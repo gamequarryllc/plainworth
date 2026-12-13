@@ -19,13 +19,18 @@ import {
   type Mover,
 } from '@/lib/progress';
 import { netWorthHistory, netWorthPace, type NetWorthMonth } from '@/lib/trends';
+import type { ChangeView } from '@/lib/types';
 import { useStore } from '@/store';
 import { useColors } from '@/theme';
 
 import { ChangeAxis, ChangeBars, changeScale, type ChangeBar } from './change-bars';
+import { ChangeList } from './change-list';
+import { ClimbChart } from './climb-chart';
 import { DebtChart } from './debt-chart';
 import { InsightCard } from './insight-card';
 import { Sparkline } from './sparkline';
+import { ViewMenu } from './view-menu';
+import type { ViewOption } from './view-menu.types';
 import { YearPager } from './year-pager';
 import { Text } from './text';
 
@@ -42,6 +47,19 @@ export interface Lock {
   card: { locked?: boolean; onPress?: () => void; waiting?: string };
   text: (answer: string, teaser: string) => string;
 }
+
+/** The ways Monthly Change can be drawn, picked from the small menu by its label. */
+const CHANGE_VIEWS = [
+  { key: 'bars', title: 'Bars', icon: 'chart.bar' },
+  { key: 'climb', title: 'Climb', icon: 'chart.bar.xaxis.ascending' },
+  { key: 'list', title: 'List', icon: 'list.bullet' },
+] as const satisfies readonly ViewOption<ChangeView>[];
+
+const CHANGE_NOTES: Record<ChangeView, string> = {
+  bars: 'Tap a bar to see that month, or swipe for other years. The dashed line is the average of the finished months.',
+  climb: 'Each bar starts where the month before ended and steps up or down, so you see the year climb. Tap a bar to see that month, or swipe for other years.',
+  list: 'Newest month first. Tap a month to see it, or swipe for other years.',
+};
 
 const monthName = (m: Month) => `${MONTHS[m.month - 1]} ${m.year}`;
 const shortName = (m: Month) => `${MONTHS_SHORT[m.month - 1]} ${m.year}`;
@@ -85,6 +103,8 @@ export function MonthlyChangeCard({ lock }: { lock: Lock }) {
   const years = historyYears(history);
   const [picked, setPicked] = useState<number | null>(null);
   const [selected, setSelected] = useState<number | null>(null);
+  const view = useStore((s) => s.settings.changeView) ?? 'bars';
+  const updateSettings = useStore((s) => s.updateSettings);
   const year = shownYear(years, lock.locked ? null : picked, thisYear);
   if (!history.length) return null;
   const y = changeYear(history, year);
@@ -150,8 +170,19 @@ export function MonthlyChangeCard({ lock }: { lock: Lock }) {
     <InsightCard
       label="Monthly Change"
       sentence={lock.text(sentence, 'See how much your net worth went up or down each month.')}
-      note="How much your net worth went up or down this month. A new account counts from its first balance, so adding one isn’t growth. Tap a bar to see that month, or swipe for other years. The dashed line is the average of the finished months."
+      note={`How much your net worth went up or down this month. A new account counts from its first balance, so adding one isn’t growth. ${CHANGE_NOTES[view]}`}
       headline={{ value, color, line }}
+      accessory={
+        <ViewMenu
+          title="Show As"
+          options={CHANGE_VIEWS}
+          value={view}
+          onChange={(v) => {
+            setSelected(null);
+            updateSettings({ changeView: v });
+          }}
+        />
+      }
       {...lock.card}>
       <YearPager
         years={years}
@@ -163,11 +194,47 @@ export function MonthlyChangeCard({ lock }: { lock: Lock }) {
         locked={lock.locked}
         render={(yr) => {
           const ym = yr === year ? y : changeYear(history, yr);
+          const sel = yr === year ? selected : null;
+          const onSelect = lock.locked || yr !== year ? undefined : setSelected;
+          if (view === 'climb' && !lock.locked) {
+            return (
+              <ClimbChart
+                steps={ym.months.map((m, i) =>
+                  m
+                    ? {
+                        from: m.end - m.change,
+                        to: m.end,
+                        faded: !m.finished,
+                        accessibilityLabel: `${MONTHS[i]}, ${money(m.change, { whole: true, signed: true })}`,
+                      }
+                    : null,
+                )}
+                labels={MONTHS_SHORT.map((n) => n[0])}
+                selected={sel}
+                onSelect={onSelect}
+                formatTick={(v) => money(v, { whole: true, compact: true })}
+              />
+            );
+          }
+          if (view === 'list' && !lock.locked) {
+            return (
+              <ChangeList
+                rows={ym.months
+                  .map((m, i) =>
+                    m ? { index: i, name: MONTHS_SHORT[i], value: m.change, amount: signed(m.change), faded: !m.finished } : null,
+                  )
+                  .filter((r) => r != null)
+                  .reverse()}
+                selected={sel}
+                onSelect={onSelect}
+              />
+            );
+          }
           return (
             <ChangeBars
               bars={barsOf(ym)}
-              selected={yr === year ? selected : null}
-              onSelect={lock.locked || yr !== year ? undefined : setSelected}
+              selected={sel}
+              onSelect={onSelect}
               average={ym.counted >= 3 ? ym.average : null}
               scale={scale}
               bare
@@ -175,11 +242,13 @@ export function MonthlyChangeCard({ lock }: { lock: Lock }) {
           );
         }}
         axis={
-          <ChangeAxis
-            scale={scale}
-            formatTick={lock.locked ? undefined : (v) => money(v, { whole: true, compact: true })}
-            average={y.counted >= 3 ? y.average : null}
-          />
+          view === 'bars' || lock.locked ? (
+            <ChangeAxis
+              scale={scale}
+              formatTick={lock.locked ? undefined : (v) => money(v, { whole: true, compact: true })}
+              average={y.counted >= 3 ? y.average : null}
+            />
+          ) : undefined
         }
       />
     </InsightCard>

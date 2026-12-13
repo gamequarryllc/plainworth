@@ -23,6 +23,7 @@ export function InsightCard({
   locked,
   waiting,
   headline,
+  accessory,
 }: {
   label: string;
   sentence: string;
@@ -38,6 +39,8 @@ export function InsightCard({
   onPress?: () => void;
   /** Part of Pro: a PRO badge by the label, and the chart is blurred behind an Unlock with Pro tag. */
   locked?: boolean;
+  /** A small control by the label (a view menu). Hidden while locked or waiting. */
+  accessory?: ReactNode;
   /** Not enough history yet: the chart is an example, blurred behind a tag with these words ("Needs 2 months of balances"). */
   waiting?: string;
 }) {
@@ -60,6 +63,7 @@ export function InsightCard({
           {hero ? label.toUpperCase() : label}
         </Text>
         {locked ? <ProBadge /> : null}
+        {accessory && !covered ? accessory : null}
         {note ? (
           <Pressable
             onPress={() => setOpen((o) => !o)}
