@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { BarAxis, BarChart } from '@/components/bar-chart';
+import { CollapseChart } from '@/components/collapse';
 import { Hero } from '@/components/hero';
 import { SampleBanner, SampleData, startSpending, useSpendingSample } from '@/components/sample';
 import { MonthsTable, type TableCell, type TableRow } from '@/components/months-table';
@@ -138,7 +139,7 @@ function SpendingScreen({ sample }: { sample?: boolean }) {
 
 
   return (
-    <Screen title="Spending" large left={tabButtons}>
+    <Screen large collapse left={tabButtons}>
       {sample ? (
         <SampleBanner
           action="Enter This Month"
@@ -147,52 +148,53 @@ function SpendingScreen({ sample }: { sample?: boolean }) {
         />
       ) : null}
       <>
-        <YearFade year={year}>
-          <Hero
-            label={picked ? `Spent in ${MONTHS[selected!]}` : `Spent in ${year}`}
-            value={money(picked ? picked.expenses : summary.expenses)}
-            caption={
-              <Text variant="subheadline" color="secondary" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
-                {caption}
-              </Text>
-            }
+        {/* Same as Net Worth: chart on top, the number under it docks at the top as you scroll. */}
+        <CollapseChart>
+          {/* Swipe the chart sideways for earlier years, the way the Insights charts work. */}
+          <YearPager
+            style={styles.chart}
+            bleed={layout.margin}
+            years={years}
+            value={year}
+            onChange={changeYear}
+            render={(y) => {
+              const sm = summaries.get(y) ?? yearSummary(data, y);
+              return (
+                <BarChart
+                  bars={sm.months.map((m, i) => ({
+                    label: MONTHS_SHORT[i][0],
+                    value: m.expenses,
+                    total: m.income > 0 ? m.income : undefined,
+                    accessibilityLabel: m.hasData
+                      ? `${MONTHS[i]} ${y}: ${m.income > 0 ? `earned ${money(m.income)}, ` : ''}spent ${money(m.expenses)}`
+                      : `${MONTHS[i]} ${y}: nothing entered`,
+                  }))}
+                  selected={y === year ? selected : null}
+                  onSelect={y === year ? setSelected : undefined}
+                  scale={scale}
+                  bare
+                />
+              );
+            }}
+            axis={<BarAxis scale={scale} formatTick={formatTick} />}
           />
-        </YearFade>
-        {/* Swipe the chart sideways for earlier years, the way the Insights charts work. */}
-        <YearPager
-          style={styles.chart}
-          bleed={layout.margin}
-          years={years}
-          value={year}
-          onChange={changeYear}
-          render={(y) => {
-            const sm = summaries.get(y) ?? yearSummary(data, y);
-            return (
-              <BarChart
-                bars={sm.months.map((m, i) => ({
-                  label: MONTHS_SHORT[i][0],
-                  value: m.expenses,
-                  total: m.income > 0 ? m.income : undefined,
-                  accessibilityLabel: m.hasData
-                    ? `${MONTHS[i]} ${y}: ${m.income > 0 ? `earned ${money(m.income)}, ` : ''}spent ${money(m.expenses)}`
-                    : `${MONTHS[i]} ${y}: nothing entered`,
-                }))}
-                selected={y === year ? selected : null}
-                onSelect={y === year ? setSelected : undefined}
-                scale={scale}
-                bare
-              />
-            );
-          }}
-          axis={<BarAxis scale={scale} formatTick={formatTick} />}
+          {hasIncome ? (
+            <View style={styles.legend}>
+              <Key color={c.bar} label="Spent" />
+              <Key color={c.barMuted} label="Saved" />
+              {hasOver ? <Key color={c.down} label="Over income" /> : null}
+            </View>
+          ) : null}
+        </CollapseChart>
+        <Hero
+          label={picked ? `Spent in ${MONTHS[selected!]}` : `Spent in ${year}`}
+          value={money(picked ? picked.expenses : summary.expenses)}
+          caption={
+            <Text variant="subheadline" color="secondary" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
+              {caption}
+            </Text>
+          }
         />
-        {hasIncome ? (
-          <View style={styles.legend}>
-            <Key color={c.bar} label="Spent" />
-            <Key color={c.barMuted} label="Saved" />
-            {hasOver ? <Key color={c.down} label="Over income" /> : null}
-          </View>
-        ) : null}
 
         <YearFade year={year}>
           <MonthsTable title="Months" columns={columns} rows={rows} total={total} />

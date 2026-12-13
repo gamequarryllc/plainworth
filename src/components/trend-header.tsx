@@ -12,10 +12,8 @@ import { useStore } from '@/store';
 import { openPaywall, usePro } from '@/store/pro';
 import { useColors } from '@/theme';
 
-import Animated from 'react-native-reanimated';
-
 import { Change } from './change';
-import { useChartDrift, useCollapse } from './collapse';
+import { CollapseChart, useCollapse } from './collapse';
 import { Hero } from './hero';
 import { Icon } from './icon';
 import { LineChart } from './line-chart';
@@ -53,7 +51,6 @@ export function TrendHeader({
   const [scrub, setScrub] = useState<number | null>(null);
   const animated = useAnimatedNumber(current);
   const collapse = useCollapse();
-  const drift = useChartDrift(collapse);
   // Without Pro, dragging reads exact values only on All. Other ranges show a
   // small hint instead, which stays a few seconds after the finger lifts so it can be tapped.
   // The sample shows everything Pro has, so it can be tried before buying.
@@ -138,7 +135,7 @@ export function TrendHeader({
   if (collapse) {
     return (
       <>
-        <Animated.View style={drift}>{chartEl}</Animated.View>
+        <CollapseChart>{chartEl}</CollapseChart>
         {heroEl}
       </>
     );
