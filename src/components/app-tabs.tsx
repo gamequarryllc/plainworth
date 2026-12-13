@@ -24,6 +24,8 @@ const BAR_HEIGHT = 56;
 export default function AppTabs() {
   const c = useColors();
   const insets = useSafeAreaInsets();
+  // Phones with a home button have no bottom inset; keep the labels off the edge.
+  const bottom = Math.max(insets.bottom, 8);
   const shown = useSections();
   const visible = [shown.networth, shown.spending, shown.insights].filter(Boolean).length;
 
@@ -44,7 +46,8 @@ export default function AppTabs() {
                 backgroundColor: c.tabBar,
                 borderTopWidth: StyleSheet.hairlineWidth,
                 borderTopColor: c.tabBarLine,
-                height: BAR_HEIGHT + insets.bottom,
+                height: BAR_HEIGHT + bottom,
+                paddingBottom: bottom,
                 paddingTop: 7,
                 elevation: 0,
                 shadowOpacity: 0,
