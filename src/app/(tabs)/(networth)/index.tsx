@@ -12,7 +12,7 @@ import { Row, Section } from "@/components/list";
 import { SampleBanner, SampleData, startNetWorth, useNetWorthSample } from "@/components/sample";
 import { Screen } from "@/components/screen";
 import { SortButton } from "@/components/sort-button";
-import { useTabButtons } from "@/components/tab-buttons";
+import { moreButton, useTabButtons } from "@/components/tab-buttons";
 import { TrendHeader } from "@/components/trend-header";
 import { useMoney } from "@/hooks/use-money";
 import { useToday } from "@/hooks/use-today";
@@ -70,7 +70,7 @@ export default function NetWorthTab() {
 
 function NetWorthScreen({ sample }: { sample?: boolean }) {
   const money = useMoney();
-  const tabButtons = useTabButtons();
+  const tabs = useTabButtons();
   const today = useToday();
   const accounts = useStore((s) => s.accounts);
   const snapshots = useStore((s) => s.snapshots);
@@ -82,7 +82,7 @@ function NetWorthScreen({ sample }: { sample?: boolean }) {
   const sort = useStore((s) => s.settings.nwSort) ?? DEFAULT_NW_SORT;
   const name = useStore((s) => s.settings.name);
   // The made-up sample isn't anyone's: it never goes under a person's or a profile's name.
-  // No big title: the tab says Net Worth. A name, if added, shows small above the balance.
+  // The big title above the chart: "Alex’s Net Worth" with a name set, else "Net Worth".
   const title = pageTitle("Net Worth", sample ? undefined : name);
   const updateSettings = useStore((s) => s.updateSettings);
   // App Store screenshot builds: plainworth:///?shot=debts opens at the debts.
@@ -193,12 +193,12 @@ function NetWorthScreen({ sample }: { sample?: boolean }) {
       onPress: () => router.push("/update-all"),
     },
     addButton,
-    { label: "More", icon: "ellipsis", menu },
+    moreButton(tabs.menu, menu),
   ];
 
   if (accounts.length === 0) {
     return (
-      <Screen large left={tabButtons} right={[addButton]}>
+      <Screen large left={tabs.left} right={[addButton, moreButton(tabs.menu)]}>
         <EmptyState
           icon="chart.line.uptrend.xyaxis"
           title="Track your net worth"
@@ -336,8 +336,8 @@ function NetWorthScreen({ sample }: { sample?: boolean }) {
     <Screen
       large
       collapse
-      left={tabButtons}
-      right={sample ? [addButton] : right}
+      left={tabs.left}
+      right={sample ? [addButton, moreButton(tabs.menu)] : right}
       atEnd={shotDebts}
       onRefresh={
         hasLive && !sample

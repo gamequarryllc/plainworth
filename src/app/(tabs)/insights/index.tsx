@@ -31,7 +31,7 @@ import { Screen } from "@/components/screen";
 import { Pinned } from "@/components/pinned";
 import { Segmented } from "@/components/segmented";
 import { StackedBars, useCategoryColors } from "@/components/stacked-bars";
-import { useTabButtons } from "@/components/tab-buttons";
+import { moreButton, useTabButtons } from "@/components/tab-buttons";
 import { Text } from "@/components/text";
 import {
   TrendChart,
@@ -131,7 +131,7 @@ export default function InsightsTab() {
 }
 
 function InsightsScreen({ sample }: { sample?: boolean }) {
-  const tabButtons = useTabButtons();
+  const tabs = useTabButtons();
   const snapshots = useStore((s) => s.snapshots);
   const spend = useStore((s) => s.spend);
   const [picked, setPart] = useState<Part>("networth");
@@ -154,7 +154,7 @@ function InsightsScreen({ sample }: { sample?: boolean }) {
 
   if (!preview && firstYear({ snapshots, spend }) == null) {
     return (
-      <Screen title="Insights" large left={tabButtons}>
+      <Screen title="Insights" large left={tabs.left} right={[moreButton(tabs.menu)]}>
         <EmptyState
           icon="chart.pie"
           title="See the bigger picture"
@@ -172,7 +172,7 @@ function InsightsScreen({ sample }: { sample?: boolean }) {
   }
 
   return (
-    <Screen title="Insights" large left={tabButtons} atEnd={STORE_SHOTS && (shot === "fund" || shot === "distribution")}>
+    <Screen title="Insights" large left={tabs.left} right={[moreButton(tabs.menu)]} atEnd={STORE_SHOTS && (shot === "fund" || shot === "distribution")}>
       {sample ? (
         shown.networth ? (
           <SampleBanner action="Add an Account" icon="plus" onAction={startNetWorth} />

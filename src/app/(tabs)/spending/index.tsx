@@ -8,7 +8,7 @@ import { Hero } from '@/components/hero';
 import { SampleBanner, SampleData, startSpending, useSpendingSample } from '@/components/sample';
 import { MonthsTable, type TableCell, type TableRow } from '@/components/months-table';
 import { Screen } from '@/components/screen';
-import { useTabButtons } from '@/components/tab-buttons';
+import { moreButton, useTabButtons } from '@/components/tab-buttons';
 import { Text } from '@/components/text';
 import { YearFade, YearPager } from '@/components/year-pager';
 import { useMoney } from '@/hooks/use-money';
@@ -35,7 +35,7 @@ export default function SpendingTab() {
 function SpendingScreen({ sample }: { sample?: boolean }) {
   const c = useColors();
   const money = useMoney();
-  const tabButtons = useTabButtons();
+  const tabs = useTabButtons();
   const spend = useStore((s) => s.spend);
   const spendCategories = useStore((s) => s.spendCategories);
   const hidden = useStore((s) => s.settings.hideAmounts);
@@ -141,7 +141,7 @@ function SpendingScreen({ sample }: { sample?: boolean }) {
 
 
   return (
-    <Screen large collapse left={tabButtons}>
+    <Screen large collapse left={tabs.left} right={[moreButton(tabs.menu)]}>
       {sample ? (
         <SampleBanner
           action="Enter This Month"

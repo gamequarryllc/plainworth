@@ -6,23 +6,26 @@ import { useStore } from '@/store';
 import { useProfiles } from '@/store/profile-list';
 import { switchProfile } from '@/store/profiles';
 
-import type { HeaderItem } from './header-actions';
+import type { HeaderItem, MenuItem } from './header-actions';
 
 /**
- * The buttons at the top left of every tab: the gear that opens Settings, the
- * eye that hides amounts everywhere (handy when someone can see the screen),
- * and, once there's more than one profile, a menu to switch between them.
+ * The top buttons every tab shares. `left` is just the gear that opens
+ * Settings. `menu` is the section every tab's ••• menu starts with: Hide
+ * Amounts (handy when someone can see the screen) and, once there's more than
+ * one profile, a submenu to switch between them. They're used now and then,
+ * not all the time, so they stay out of the always-on buttons (Alex, Dec 13).
  */
-export function useTabButtons(): HeaderItem[] {
+export function useTabButtons(): { left: HeaderItem[]; menu: MenuItem[] } {
   const hidden = useStore((s) => s.settings.hideAmounts);
   const updateSettings = useStore((s) => s.updateSettings);
   const profiles = useProfiles((s) => s.list);
   const active = useProfiles((s) => s.active);
-  const items: HeaderItem[] = [
-    { label: 'Settings', icon: 'gearshape', onPress: () => router.push('/settings') },
+  const left: HeaderItem[] = [{ label: 'Settings', icon: 'gearshape', onPress: () => router.push('/settings') }];
+  const items: MenuItem[] = [
     {
-      label: hidden ? 'Show Amounts' : 'Hide Amounts',
-      icon: hidden ? 'eye.slash' : 'eye',
+      label: 'Hide Amounts',
+      icon: 'eye.slash',
+      isOn: hidden,
       onPress: () => updateSettings({ hideAmounts: !hidden }),
     },
   ];
@@ -30,7 +33,7 @@ export function useTabButtons(): HeaderItem[] {
     items.push({
       label: 'Profiles',
       icon: 'person.crop.circle',
-      menu: [
+      items: [
         ...profiles.map((p) => ({
           label: profileLabel(p, profiles),
           isOn: p.id === active,
@@ -53,5 +56,10 @@ export function useTabButtons(): HeaderItem[] {
       ],
     });
   }
-  return items;
+  return { left, menu: [{ inline: true, items }] };
+}
+
+/** The ••• button at the top right: the shared section first, then the page's own options. */
+export function moreButton(shared: MenuItem[], own: MenuItem[] = []): HeaderItem {
+  return { label: 'More', icon: 'ellipsis', menu: [...shared, ...own] };
 }

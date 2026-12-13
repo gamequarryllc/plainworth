@@ -78,6 +78,12 @@ export function Hero({ label, value, caption }: { label?: string; value: string;
     // Transform only (no height changes), so it never costs a layout pass while scrolling.
     return { opacity: on ? 1 : 0, transform: [{ translateY: -(h - compact) * p }] };
   });
+  // A hairline across the page under the number, like the reference app. It rides the
+  // backdrop's bottom edge, so once docked it becomes the slim bar's bottom edge.
+  const rule = useAnimatedStyle(() => {
+    const { p, compact, full: h } = state.value;
+    return { transform: [{ translateY: -(h - compact) * p }] };
+  });
   const textStyle = useAnimatedStyle(() => ({ transform: [{ scale: 1 - (1 - SMALL) * state.value.p }] }));
   const captionStyle = useAnimatedStyle(() => ({
     opacity: interpolate(state.value.p, [0, 0.35], [1, 0], Extrapolation.CLAMP),
@@ -105,6 +111,7 @@ export function Hero({ label, value, caption }: { label?: string; value: string;
         pointerEvents="none"
         style={[styles.backdrop, { backgroundColor: c.background }, backdrop]}
       />
+      <Animated.View pointerEvents="none" style={[styles.rule, { backgroundColor: c.separator }, rule]} />
       <Animated.View pointerEvents="none" style={[styles.text, textStyle]} onLayout={measureText}>
         {label ? (
           <Text variant="subheadline" color="secondary" weight="500" align="center" numberOfLines={1}>
@@ -115,7 +122,7 @@ export function Hero({ label, value, caption }: { label?: string; value: string;
           {value}
         </Text>
       </Animated.View>
-      {/* No empty caption row: with nothing under the number (Net Worth), the list starts right after it. */}
+      {/* No empty caption row: with nothing under the number (Net Worth), the line comes right after it. */}
       {caption ? (
         <Animated.View pointerEvents={docked ? 'none' : 'box-none'} style={[styles.caption, styles.centered, captionStyle]}>
           {caption}
@@ -132,7 +139,14 @@ const styles = StyleSheet.create({
     paddingBottom: PAD_BOTTOM,
   },
   noCaption: {
-    paddingBottom: 2,
+    paddingBottom: 12,
+  },
+  rule: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    height: StyleSheet.hairlineWidth,
   },
   docking: {
     zIndex: 10,
