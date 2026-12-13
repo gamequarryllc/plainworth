@@ -14,6 +14,8 @@ import {
 import Animated, { LayoutAnimationConfig, useAnimatedRef, useAnimatedStyle, useAnimatedScrollHandler, useSharedValue, type AnimatedRef, type SharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { HeaderHeightContext } from 'expo-router/react-navigation';
+
 import { STORE_SHOTS } from '@/lib/store-shots';
 import { layout, useColors } from '@/theme';
 
@@ -76,8 +78,11 @@ export function Screen({ title, large, left, right: rightItems, children, scroll
   // to minus the bar's height) or below it (resting at 0). Measured rather than
   // assumed: until the first scroll, the gap between the scroll view's top and
   // the content's top is that resting inset.
-  const inset = useSharedValue(0);
-  const scrollY = useSharedValue(0);
+  // Until measured, the header's height is the best guess (iOS lays the page under the bar).
+  const headerHeight = useContext(HeaderHeightContext) ?? 0;
+  const inset = useSharedValue(Platform.OS === 'ios' ? headerHeight : 0);
+  const scrollY = useSharedValue(Platform.OS === 'ios' ? -headerHeight : 0);
+  const scrolledOnce = useSharedValue(false);
   const moved = useSharedValue(false);
   const onScroll = useAnimatedScrollHandler({
     onBeginDrag: () => {
@@ -85,6 +90,7 @@ export function Screen({ title, large, left, right: rightItems, children, scroll
     },
     onScroll: (e) => {
       scrollY.value = e.contentOffset.y;
+      scrolledOnce.value = true;
     },
   });
   const keyboardRoom = useKeyboardRoom(!!form && scroll, scrollRef, scrollY);
@@ -96,22 +102,27 @@ export function Screen({ title, large, left, right: rightItems, children, scroll
     () => (collapsing ? { offset: scrollY, inset, contentRef, heroTop, dock } : null),
     [collapsing, scrollY, inset, heroTop, dock],
   );
+  // Measured a few times after the first layout, since iOS applies the bar's
+  // inset a moment later (measuring too early read 0 and docked under the bar).
   const measureRest = () => {
     if (Platform.OS !== 'ios') return;
-    requestAnimationFrame(() => {
+    const once = () => {
       const view = scrollRef.current;
       const content = contentRef.current;
       if (!view || !content || moved.get()) return;
       view.measureInWindow((_x, viewY) => {
         content.measureInWindow((_cx, contentY) => {
           if (moved.get()) return;
-          const rest = Math.max(0, Math.round(contentY - viewY));
+          const rest = Math.round(contentY - viewY);
+          if (rest <= 0) return;
           inset.set(rest);
-          scrollY.set(-rest);
+          if (!scrolledOnce.get()) scrollY.set(-rest);
         });
       });
-    });
+    };
+    [0, 120, 400, 1000].forEach((ms) => setTimeout(once, ms));
   };
+
   useTapToTop(scroll, scrollRef, inset);
   const pageScroll = useMemo<PageScroll>(
     () => ({ offset: scrollY, scrollRef: scrollRef as unknown as RefObject<ScrollViewInstance | null> }),
