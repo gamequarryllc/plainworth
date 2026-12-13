@@ -106,6 +106,8 @@ export function ChangeBars({
                 color="secondary"
                 tabular
                 numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.75}
                 style={[styles.tick, { top: y(t) - 7, left: plotW + 6 }]}>
                 {formatTick(t)}
               </Text>
@@ -194,7 +196,7 @@ export function ChangeAxis({
       ) : null}
       {formatTick
         ? shownTicks.map((t) => (
-            <Text key={t} variant="caption" color="secondary" tabular numberOfLines={1} style={[styles.tick, { top: y(t) - 7, left: 6 }]}>
+            <Text key={t} variant="caption" color="secondary" tabular numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={[styles.tick, { top: y(t) - 7, left: 6 }]}>
               {formatTick(t)}
             </Text>
           ))

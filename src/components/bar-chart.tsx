@@ -164,6 +164,8 @@ export function BarChart({
                 color="secondary"
                 tabular
                 numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.75}
                 style={[styles.tick, { top: y(t) - 7, left: plotW + 6 }]}>
                 {formatTick(t)}
               </Text>
@@ -266,6 +268,8 @@ export function BarAxis({
               color="secondary"
               tabular
               numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.75}
               style={[styles.tick, { top: y(t) - 7, left: 6 }]}>
               {formatTick(t)}
             </Text>

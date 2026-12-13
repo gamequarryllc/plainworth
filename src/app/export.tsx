@@ -125,7 +125,7 @@ export default function ExportScreen() {
           ? hasData
             ? 'Shared through the share sheet, so you choose where it goes.'
             : 'Add an account or a month of spending to export.'
-          : 'One time. Also unlocks Insights and exact chart values.'}
+          : 'One time. Also unlocks Insights and Home Screen widgets.'}
       </Text>
     </Screen>
   );
