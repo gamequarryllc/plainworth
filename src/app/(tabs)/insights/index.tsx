@@ -51,7 +51,7 @@ import {
   spendingYears,
   type Month,
 } from "@/lib/insights";
-import { MASK, roundsToZero, sharePercent } from "@/lib/money";
+import { MASK, roundsToZero, sharePercents } from "@/lib/money";
 import { STORE_SHOTS } from "@/lib/store-shots";
 import {
   goalStatus,
@@ -391,6 +391,8 @@ function DistributionCard() {
   const shareAt = (i: number, k: number) =>
     assetsAt(i) > 0 ? d.values[i][k] / assetsAt(i) : 0;
   const top = d.categories[0];
+  // Whole percents that add up to exactly 100%.
+  const shownShares = sharePercents(d.categories.map((_, k) => shareAt(at, k)));
 
   // What it all adds up to and how that moved, not the share the list below already shows.
   const whole = (cents: number) => money(cents, { whole: true });
@@ -473,7 +475,7 @@ function DistributionCard() {
                 {cat.name}
               </Text>
               <Text tabular color="secondary" style={styles.mixShare}>
-                {lock.locked ? "••" : sharePercent(shareAt(at, k))}
+                {lock.locked ? "••" : shownShares[k]}
               </Text>
               <Text tabular style={styles.mixValue}>
                 {money(d.values[at][k], { whole: true })}
@@ -1574,7 +1576,7 @@ function WhereItWentCard() {
     <InsightCard
       label="Where It Went"
       sentence={lock.text(
-        `${top.category.name} took ${sharePercent(top.share)} of your spending ${when}.`,
+        `${top.category.name} took ${sharePercents(sp.categories.map((x) => x.share))[0]} of your spending ${when}.`,
         "See every category a month on average, and how each compares with last year.",
       )}
       note={
@@ -1605,7 +1607,8 @@ function WhereItWentCard() {
           const before = new Map(
             prev?.categories.map((x) => [x.category.id, x.monthly]) ?? [],
           );
-          return cur.categories.slice(0, 5).map((x) => {
+          const shares = sharePercents(cur.categories.map((x) => x.share));
+          return cur.categories.slice(0, 5).map((x, i) => {
             const change = compares
               ? x.monthly - (before.get(x.category.id) ?? 0)
               : null;
@@ -1620,7 +1623,7 @@ function WhereItWentCard() {
                   lock.locked
                     ? MASK
                     : change == null
-                      ? sharePercent(x.share)
+                      ? shares[i]
                       : roundsToZero(change)
                         ? `Same as ${y - 1}`
                         : `${signed(change)} vs ${y - 1}`

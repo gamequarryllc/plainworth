@@ -13,7 +13,7 @@ import { useMoney } from '@/hooks/use-money';
 import { useToday } from '@/hooks/use-today';
 import { parseDateKey } from '@/lib/dates';
 import { monthsLabel, recentMonths, shownYear, spendingMonths, spendingYear, spendingYears } from '@/lib/insights';
-import { roundsToZero, sharePercent } from '@/lib/money';
+import { roundsToZero, sharePercents } from '@/lib/money';
 import { categoryTotals, groupTitle } from '@/lib/spending';
 import type { SpendGroup } from '@/lib/types';
 import { useStore } from '@/store';
@@ -71,18 +71,23 @@ export default function WhereItWentScreen() {
     const said = months ? `in ${monthsLabel(months)}` : y === now.y ? 'this year' : `in ${y}`;
     const top = cur.categories[0]?.share ?? 0;
     const counted = cur.months === 1 ? 'one month' : `${cur.months} months`;
+    // Whole percents that add up to exactly 100%, for the categories and for the groups.
+    const each = sharePercents(cur.categories.map((x) => x.share));
+    const shares = new Map(cur.categories.map((x, i) => [x.category.id, each[i]]));
+    const groupShares = sharePercents(
+      GROUPS.map((g) => cur.categories.filter((x) => x.category.group === g).reduce((sum, x) => sum + x.share, 0)),
+    );
     return (
       <>
-        {GROUPS.map((group) => {
+        {GROUPS.map((group, g) => {
           const list = cur.categories.filter((x) => x.category.group === group);
           if (!list.length) return null;
           const total = list.reduce((sum, x) => sum + x.total, 0);
-          const share = list.reduce((sum, x) => sum + x.share, 0);
           return (
             <InsightCard
               key={group}
               label={groupTitle(group)}
-              sentence={`${whole(Math.round(total / cur.months))} a month ${said}, ${sharePercent(share)} of your spending.`}>
+              sentence={`${whole(Math.round(total / cur.months))} a month ${said}, ${groupShares[g]} of your spending.`}>
               {list.map((x) => {
                 const change = compares ? x.monthly - (before.get(x.category.id) ?? 0) : null;
                 // Under 50 cents either way shows as $0, so it's the same: no sign, no color.
@@ -94,7 +99,7 @@ export default function WhereItWentScreen() {
                     value={`${whole(x.monthly)}/mo`}
                     share={x.share / top}
                     color={c.bar}
-                    note={change == null ? sharePercent(x.share) : same ? `Same as ${y - 1}` : `${signed(change)} vs ${y - 1}`}
+                    note={change == null ? shares.get(x.category.id) : same ? `Same as ${y - 1}` : `${signed(change)} vs ${y - 1}`}
                     noteColor={change == null || same ? 'secondary' : change > 0 ? 'down' : 'up'}
                     onPress={preview ? undefined : () => openCategory(x.category.id)}
                   />

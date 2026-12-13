@@ -1,7 +1,7 @@
 import type { ComponentProps } from 'react';
 
 import type { FormatMoney } from '@/hooks/use-money';
-import { MASK, sharePercent } from '@/lib/money';
+import { MASK, sharePercents } from '@/lib/money';
 import type { CategoryTotal } from '@/lib/spending';
 import { useColors } from '@/theme';
 
@@ -41,17 +41,19 @@ export function IncomeSources({
   const c = useColors();
   if (!totals.length) return null;
   const sum = totals.reduce((a, t) => a + t.total, 0);
-  const rows = (list: CategoryTotal[]) =>
-    list.map((t) => (
+  const rows = (list: CategoryTotal[]) => {
+    const shares = sharePercents(list.map((t) => t.share));
+    return list.map((t, i) => (
       <RankRow
         key={t.category.id}
         title={t.category.name}
         value={money(t.total, { whole: true })}
         share={t.share / list[0].share}
         color={c.up}
-        note={masked ? MASK : sharePercent(t.share)}
+        note={masked ? MASK : shares[i]}
       />
     ));
+  };
   return (
     <InsightCard
       label="Income"

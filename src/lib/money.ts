@@ -165,6 +165,25 @@ export function sharePercent(ratio: number): string {
 }
 
 /**
+ * The parts of one whole as whole percents that add up to exactly 100%
+ * (largest remainder): 89.87, 5.55, 3.06 and 1.52 read 90, 6, 3 and 1, where
+ * rounding each on its own gives 90, 6, 3 and 2 = 101%. Same order as `ratios`. A sliver that rounds to 0 shows as "<1%".
+ */
+export function sharePercents(ratios: number[]): string[] {
+  const pcts = ratios.map((r) => (Number.isFinite(r) ? Math.max(0, r) * 100 : 0));
+  const floors = pcts.map(Math.floor);
+  const target = Math.round(pcts.reduce((a, b) => a + b, 0));
+  let left = target - floors.reduce((a, b) => a + b, 0);
+  const order = pcts.map((p, i) => i).sort((a, b) => pcts[b] - floors[b] - (pcts[a] - floors[a]));
+  for (const i of order) {
+    if (left <= 0) break;
+    floors[i] += 1;
+    left -= 1;
+  }
+  return floors.map((n, i) => (Number.isFinite(ratios[i]) ? (n === 0 && ratios[i] > 0 ? '<1%' : `${n}%`) : '—'));
+}
+
+/**
  * Parse what someone typed into an amount field. Accepts "1,234.56", "$45",
  * and simple sums like "120+45.50-10". Returns cents, or null when empty/invalid.
  */
