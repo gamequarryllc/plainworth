@@ -1495,7 +1495,7 @@ function CreepCard({ all }: { all: CreepMonth[] }) {
     const months = creepYear(all, y);
     const creep = lifestyleCreep(months);
     if (!creep) return null;
-    const { direction, start } = creep;
+    const { start } = creep;
     const bars = months.map((m, i) => ({
       value: m.spent ?? 0,
       label: MONTHS_SHORT[m.month - 1][0],
@@ -1505,11 +1505,6 @@ function CreepCard({ all }: { all: CreepMonth[] }) {
     return (
       <BarChart
         bars={bars}
-        marker={
-          start != null
-            ? { index: start, label: direction === "up" ? "Climb starts" : "Drop starts" }
-            : null
-        }
         selected={y === year ? at : null}
         onSelect={lock.locked || y !== year ? undefined : setAt}
         formatTick={formatTick}

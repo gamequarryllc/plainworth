@@ -2,14 +2,14 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { BarChart } from '@/components/bar-chart';
+import { BarAxis, BarChart } from '@/components/bar-chart';
 import { Hero } from '@/components/hero';
 import { SampleBanner, SampleData, startSpending, useSpendingSample } from '@/components/sample';
 import { MonthsTable, type TableCell, type TableRow } from '@/components/months-table';
 import { Screen } from '@/components/screen';
-import { Stepper } from '@/components/stepper';
 import { useTabButtons } from '@/components/tab-buttons';
 import { Text } from '@/components/text';
+import { YearFade, YearPager } from '@/components/year-pager';
 import { useMoney } from '@/hooks/use-money';
 import { currentMonthKey, MONTHS, MONTHS_SHORT, parseMonthKey } from '@/lib/dates';
 import { fitMoney, formatPercent, MASK, roundsToZero } from '@/lib/money';
@@ -55,10 +55,23 @@ function SpendingScreen({ sample }: { sample?: boolean }) {
   const hasOver = summary.months.some((m) => m.income > 0 && m.expenses > m.income);
   const whole = (v: number) => money(v, { whole: true });
 
-  const changeYear = (step: number) => {
-    setYear(year + step);
+  const changeYear = (to: number) => {
+    setYear(to);
     setSelected(null);
   };
+  // Every year from the first one with something entered, newest first, to swipe back through.
+  const entered = Object.keys(spend)
+    .filter((k) => Object.keys(spend[k] ?? {}).length > 0)
+    .map((k) => parseMonthKey(k).year);
+  const firstYear = Math.min(now.year, ...entered);
+  const years = Array.from({ length: lastYear - firstYear + 1 }, (_, i) => lastYear - i);
+  const summaries = new Map(years.map((y) => [y, y === year ? summary : yearSummary(data, y)]));
+  // One scale for every year, so the bars read as one long chart as the years slide by.
+  const scale = Math.max(
+    0,
+    ...[...summaries.values()].flatMap((sm) => sm.months.map((m) => Math.max(m.expenses, m.income))),
+  );
+  const formatTick = hidden ? undefined : (v: number) => money(v, { compact: true, whole: true });
 
   /** "Earned $3,706 · Saved $1,262 (34.0%)", or how far spending went past income. */
   const incomeLine = (m: { income: number; net: number }) => {
@@ -134,38 +147,45 @@ function SpendingScreen({ sample }: { sample?: boolean }) {
         />
       ) : null}
       <>
-        <Stepper
-          label={String(year)}
-          onPrev={() => changeYear(-1)}
-          onNext={() => changeYear(1)}
-          prevLabel="Previous year"
-          nextLabel="Next year"
-          canNext={year < lastYear}
-        />
-        <Hero
-          label={picked ? `Spent in ${MONTHS[selected!]}` : `Spent in ${year}`}
-          value={money(picked ? picked.expenses : summary.expenses)}
-          caption={
-            <Text variant="subheadline" color="secondary" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
-              {caption}
-            </Text>
-          }
-        />
-        <View style={styles.chart}>
-          <BarChart
-            bars={summary.months.map((m, i) => ({
-              label: MONTHS_SHORT[i][0],
-              value: m.expenses,
-              total: m.income > 0 ? m.income : undefined,
-              accessibilityLabel: m.hasData
-                ? `${MONTHS[i]}: ${m.income > 0 ? `earned ${money(m.income)}, ` : ''}spent ${money(m.expenses)}${m.income > 0 ? `, earned ${money(m.income)}` : ''}`
-                : `${MONTHS[i]}: nothing entered`,
-            }))}
-            selected={selected}
-            onSelect={setSelected}
-            formatTick={hidden ? undefined : (v) => money(v, { compact: true, whole: true })}
+        <YearFade year={year}>
+          <Hero
+            label={picked ? `Spent in ${MONTHS[selected!]}` : `Spent in ${year}`}
+            value={money(picked ? picked.expenses : summary.expenses)}
+            caption={
+              <Text variant="subheadline" color="secondary" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
+                {caption}
+              </Text>
+            }
           />
-        </View>
+        </YearFade>
+        {/* Swipe the chart sideways for earlier years, the way the Insights charts work. */}
+        <YearPager
+          style={styles.chart}
+          bleed={layout.margin}
+          years={years}
+          value={year}
+          onChange={changeYear}
+          render={(y) => {
+            const sm = summaries.get(y) ?? yearSummary(data, y);
+            return (
+              <BarChart
+                bars={sm.months.map((m, i) => ({
+                  label: MONTHS_SHORT[i][0],
+                  value: m.expenses,
+                  total: m.income > 0 ? m.income : undefined,
+                  accessibilityLabel: m.hasData
+                    ? `${MONTHS[i]} ${y}: ${m.income > 0 ? `earned ${money(m.income)}, ` : ''}spent ${money(m.expenses)}`
+                    : `${MONTHS[i]} ${y}: nothing entered`,
+                }))}
+                selected={y === year ? selected : null}
+                onSelect={y === year ? setSelected : undefined}
+                scale={scale}
+                bare
+              />
+            );
+          }}
+          axis={<BarAxis scale={scale} formatTick={formatTick} />}
+        />
         {hasIncome ? (
           <View style={styles.legend}>
             <Key color={c.bar} label="Spent" />
@@ -174,7 +194,9 @@ function SpendingScreen({ sample }: { sample?: boolean }) {
           </View>
         ) : null}
 
-        <MonthsTable title="Months" columns={columns} rows={rows} total={total} />
+        <YearFade year={year}>
+          <MonthsTable title="Months" columns={columns} rows={rows} total={total} />
+        </YearFade>
 
       </>
     </Screen>
