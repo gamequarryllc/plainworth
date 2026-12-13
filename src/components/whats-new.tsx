@@ -95,6 +95,11 @@ export function WhatsNewSheet({
 function ItemPage({ item, pro, width, height }: { item: WhatsNewItem; pro: boolean; width: number; height: number }) {
   const c = useColors();
   const isNew = item.kind === 'new';
+  // On a small iPhone a tall card would run over the words and the button:
+  // it shrinks to the room there is instead.
+  const [room, setRoom] = useState(0);
+  const [tall, setTall] = useState(0);
+  const scale = room > 0 && tall > room ? room / tall : 1;
   return (
     <View style={{ width, height }} accessible={false}>
       <View style={styles.words}>
@@ -116,13 +121,18 @@ function ItemPage({ item, pro, width, height }: { item: WhatsNewItem; pro: boole
           {item.text}
         </Text>
       </View>
-      <View style={styles.pictureArea} pointerEvents="none">
-        <SampleData>
-          <Picture which={item.picture} />
-        </SampleData>
-        <Text variant="caption" color="tertiary" align="center" style={{ marginTop: 6 }}>
-          Example numbers
-        </Text>
+      <View
+        style={styles.pictureArea}
+        pointerEvents="none"
+        onLayout={(e) => setRoom(e.nativeEvent.layout.height - PICTURE_PAD * 2)}>
+        <View style={{ transform: [{ scale }] }} onLayout={(e) => setTall(e.nativeEvent.layout.height)}>
+          <SampleData>
+            <Picture which={item.picture} />
+          </SampleData>
+          <Text variant="caption" color="tertiary" align="center" style={{ marginTop: 6 }}>
+            Example numbers
+          </Text>
+        </View>
       </View>
       {item.pro && !pro ? (
         <Button title="See It in Pro" kind="tinted" onPress={() => openPaywall('insights')} style={styles.proButton} />
@@ -191,6 +201,8 @@ export function WhatsNew() {
   );
 }
 
+const PICTURE_PAD = 12;
+
 const styles = StyleSheet.create({
   sheet: { flex: 1 },
   top: { height: 34, alignItems: 'center', justifyContent: 'center', paddingHorizontal: layout.margin },
@@ -199,7 +211,7 @@ const styles = StyleSheet.create({
   tagRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   tag: { borderRadius: 6, paddingHorizontal: 7, paddingVertical: 2 },
   tagText: { letterSpacing: 0.5 },
-  pictureArea: { flex: 1, justifyContent: 'center', paddingVertical: 12 },
+  pictureArea: { flex: 1, justifyContent: 'center', paddingVertical: PICTURE_PAD, overflow: 'hidden' },
   proButton: { height: 44, borderRadius: 22, marginHorizontal: layout.margin + 40, marginBottom: 4 },
   dots: { flexDirection: 'row', justifyContent: 'center', gap: 8, marginVertical: 12 },
   dot: { width: 7, height: 7, borderRadius: 3.5 },
