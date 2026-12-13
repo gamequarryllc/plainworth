@@ -1,4 +1,4 @@
-import { Stack, useGlobalSearchParams, useNavigation } from 'expo-router';
+import { Stack, useGlobalSearchParams, useNavigation, useRoute } from 'expo-router';
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import {
   Keyboard,
@@ -11,7 +11,7 @@ import {
   type HostInstance,
   type ScrollViewInstance,
 } from 'react-native';
-import Animated, { LayoutAnimationConfig, useAnimatedRef, useAnimatedStyle, useAnimatedScrollHandler, useSharedValue, type SharedValue } from 'react-native-reanimated';
+import Animated, { LayoutAnimationConfig, useAnimatedRef, useAnimatedStyle, useAnimatedScrollHandler, useSharedValue, type AnimatedRef, type SharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { STORE_SHOTS } from '@/lib/store-shots';
@@ -112,6 +112,7 @@ export function Screen({ title, large, left, right: rightItems, children, scroll
       });
     });
   };
+  useTapToTop(scroll, scrollRef, inset);
   const pageScroll = useMemo<PageScroll>(
     () => ({ offset: scrollY, scrollRef: scrollRef as unknown as RefObject<ScrollViewInstance | null> }),
     [scrollY, scrollRef],
@@ -194,6 +195,40 @@ export function Screen({ title, large, left, right: rightItems, children, scroll
       )}
     </>
   );
+}
+
+/**
+ * Tapping the open tab's button again scrolls its first page back to the top,
+ * as the system tab bar did. (A pushed page goes back to the first page first;
+ * the stack does that itself.) The top is where the page rests, under the bar,
+ * not y=0.
+ */
+function useTapToTop(enabled: boolean, scrollRef: AnimatedRef<Animated.ScrollView>, inset: SharedValue<number>) {
+  const navigation = useNavigation();
+  const route = useRoute();
+  useEffect(() => {
+    if (!enabled) return;
+    const unsubscribes: (() => void)[] = [];
+    // The tab navigator is a parent of this page's stack; a sheet has none.
+    let nav: typeof navigation | undefined = navigation;
+    while (nav) {
+      if (nav.getState()?.type === 'tab') {
+        unsubscribes.push(
+          nav.addListener('tabPress' as never, (e: { defaultPrevented?: boolean }) => {
+            const focused = navigation.isFocused();
+            const first = nav === navigation || navigation.getState()?.routes[0]?.key === route.key;
+            requestAnimationFrame(() => {
+              if (focused && first && !e.defaultPrevented) {
+                scrollRef.current?.scrollTo({ y: -inset.get(), animated: true });
+              }
+            });
+          }),
+        );
+      }
+      nav = nav.getParent();
+    }
+    return () => unsubscribes.forEach((u) => u());
+  }, [enabled, navigation, route.key, scrollRef, inset]);
 }
 
 /**

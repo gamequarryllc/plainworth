@@ -7,6 +7,9 @@ import { Platform, useColorScheme } from 'react-native';
 const light = {
   background: '#F2F2F7',
   card: '#FFFFFF',
+  /** The bottom tab bar: solid, docked to the screen's bottom edge. */
+  tabBar: '#FFFFFF',
+  tabBarLine: 'rgba(60,60,67,0.29)',
   cardPressed: '#E5E5EA',
   text: '#000000',
   secondary: 'rgba(60,60,67,0.6)',
@@ -27,6 +30,8 @@ const light = {
 const dark: typeof light = {
   background: '#000000',
   card: '#1C1C1E',
+  tabBar: '#252527',
+  tabBarLine: 'transparent',
   cardPressed: '#2C2C2E',
   text: '#FFFFFF',
   secondary: 'rgba(235,235,245,0.6)',
