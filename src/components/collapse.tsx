@@ -39,21 +39,16 @@ export function usePageScroll(): PageScroll | null {
   return useContext(PageScrollContext);
 }
 
-/** How fast the chart drifts up compared with the page (the page moves at 1). */
-const DRIFT = 0.28;
-
 /**
- * The chart and range buttons above the big number: they drift up slowly
- * and fade out as the number slides over them.
+ * The chart and range buttons above the big number scroll with the page (no
+ * drifting, so the number never slides over them) and fade as they go up
+ * under the top bar.
  */
 export function useChartDrift(collapse: Collapse | null) {
   return useAnimatedStyle(() => {
-    if (!collapse || collapse.heroTop.value <= 0) return { opacity: 1, transform: [{ translateY: 0 }] };
+    if (!collapse || collapse.heroTop.value <= 0) return { opacity: 1 };
     const scrolled = Math.max(0, collapse.offset.value + collapse.inset.value);
     const top = collapse.heroTop.value;
-    return {
-      opacity: interpolate(scrolled, [top * 0.3, top * 0.92], [1, 0], Extrapolation.CLAMP),
-      transform: [{ translateY: scrolled * (1 - DRIFT) }],
-    };
+    return { opacity: interpolate(scrolled, [top * 0.25, top * 0.9], [1, 0], Extrapolation.CLAMP) };
   });
 }
