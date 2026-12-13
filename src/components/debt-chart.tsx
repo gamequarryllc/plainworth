@@ -26,7 +26,7 @@ export function DebtChart({
   history,
   ahead,
   payoffs,
-  height = 140,
+  height = 150,
   formatTicks,
   payoffLabel,
 }: {

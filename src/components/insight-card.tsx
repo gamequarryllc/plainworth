@@ -281,7 +281,8 @@ const styles = StyleSheet.create({
     borderRadius: 3,
   },
   rankNote: {
-    minWidth: 52,
+    // Wide enough for "−$120 vs 2025", so every bar in a list ends at the same place.
+    minWidth: 92,
     textAlign: 'right',
   },
 });

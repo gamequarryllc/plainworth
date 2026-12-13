@@ -4,14 +4,20 @@ import type { SFSymbol } from 'sf-symbols-typescript';
  * Plainworth Pro. Tracking net worth and spending is always free; Pro adds the
  * extras on top. Early buyers pay once and keep Pro for good.
  */
-export type ProFeature = 'insights' | 'chart-values' | 'export' | 'sync' | 'profiles';
+export type ProFeature = 'insights' | 'widgets' | 'chart-values' | 'export' | 'sync' | 'profiles';
 
 export const PRO_FEATURES: { key: ProFeature; icon: SFSymbol; title: string; text: string }[] = [
   {
     key: 'insights',
     icon: 'chart.bar.xaxis',
     title: 'Insights',
-    text: 'Charts of your progress: where your net worth is headed, goals like $1M by 50 in today’s money, this year against last, and lifestyle creep.',
+    text: 'Where your net worth is headed, your debt-free date, milestones, monthly change, biggest movers and lifestyle creep.',
+  },
+  {
+    key: 'widgets',
+    icon: 'square.grid.2x2',
+    title: 'Home Screen Widgets',
+    text: 'Your net worth, goal and spending on your Home Screen, without opening the app.',
   },
   {
     key: 'chart-values',

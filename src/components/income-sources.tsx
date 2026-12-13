@@ -1,7 +1,7 @@
 import type { ComponentProps } from 'react';
 
 import type { FormatMoney } from '@/hooks/use-money';
-import { formatPercent, MASK } from '@/lib/money';
+import { MASK, sharePercent } from '@/lib/money';
 import type { CategoryTotal } from '@/lib/spending';
 import { useColors } from '@/theme';
 
@@ -49,7 +49,7 @@ export function IncomeSources({
         value={money(t.total, { whole: true })}
         share={t.share / list[0].share}
         color={c.up}
-        note={masked ? MASK : formatPercent(t.share)}
+        note={masked ? MASK : sharePercent(t.share)}
       />
     ));
   return (
@@ -59,6 +59,7 @@ export function IncomeSources({
         `You earned ${money(sum, { whole: true })} ${when}.`,
         'See what you earned this year, by source.',
       )}
+      note={`Everything entered under Income, added up for the year. Each source’s share of the total is beside its bar.${pager && pager.years.length > 1 ? ' Swipe for other years.' : ''}`}
       {...card}>
       {pager ? (
         <YearPager

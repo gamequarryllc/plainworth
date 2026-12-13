@@ -41,8 +41,6 @@ interface Props {
    * labels, each centered under its bar, in place of one per bar.
    */
   axisLabels?: { index: number; text: string }[];
-  /** A dashed upright line just before this bar, labeled at the top, e.g. where spending started to climb. */
-  marker?: { index: number; label: string } | null;
   /**
    * The amount the gridlines are figured from, in place of this chart's own
    * tallest bar: years side by side in a YearPager share one, so they line up.
@@ -57,6 +55,8 @@ const AXIS = AXIS_WIDTH;
 /** Space above the top gridline so its label isn't cut off. */
 const TOP = 8;
 const RADIUS = 4;
+/** Every bar chart's corner radius. */
+export const BAR_RADIUS = RADIUS;
 const LABEL_BOX = 48;
 
 /**
@@ -73,7 +73,6 @@ export function BarChart({
   average,
   color,
   axisLabels,
-  marker,
   scale,
   bare,
 }: Props) {
@@ -92,8 +91,7 @@ export function BarChart({
   const plotH = height - TOP;
   const y = (v: number) => TOP + plotH - (v / ceiling) * plotH;
   const slot = plotW / bars.length;
-  // Thin bars keep a gap between them even when years of months share the width.
-  const barW = Math.min(18, Math.max(slot * 0.58, Math.min(4, slot * 0.75)));
+  const barW = barWidth(slot);
   const avgY = average != null && average > 0 ? y(average) : null;
   // A gridline label that would sit on top of "avg" makes way for it.
   const shownTicks = ticks.filter((t) => avgY == null || Math.abs(y(t) - avgY) > 13);
@@ -148,31 +146,10 @@ export function BarChart({
                 </G>
               );
             })}
-            {marker ? (
-              <Line
-                x1={marker.index * slot}
-                x2={marker.index * slot}
-                y1={2}
-                y2={TOP + plotH}
-                stroke={c.secondary}
-                strokeWidth={1}
-                strokeDasharray="3 3"
-              />
-            ) : null}
             {avgY != null ? (
               <Line x1={0} x2={plotW} y1={avgY} y2={avgY} stroke={c.secondary} strokeWidth={1} strokeDasharray="4 3" />
             ) : null}
           </Svg>
-        ) : null}
-        {marker && width > 0 ? (
-          <Text
-            variant="caption"
-            weight="600"
-            color="secondary"
-            numberOfLines={1}
-            style={[styles.marker, marker.index * slot > plotW * 0.6 ? { right: axis + plotW - marker.index * slot + 4 } : { left: marker.index * slot + 4 }]}>
-            {marker.label}
-          </Text>
         ) : null}
         {avgY != null && width > 0 && !bare ? (
           <Text variant="caption" weight="600" color="secondary" style={[styles.tick, { top: avgY - 7, left: plotW + 6 }]}>
@@ -298,11 +275,16 @@ export function BarAxis({
   );
 }
 
+/** How wide a bar is in a slot that wide: the same in every bar chart in the app. Thin bars keep a gap between them even when years of months share the width. */
+export function barWidth(slot: number): number {
+  return Math.min(18, Math.max(slot * 0.58, Math.min(4, slot * 0.75)));
+}
+
 /**
  * A tapped bar shows in full, even a faded one, and the rest step back.
  * Faded bars step back further, so they stay apart from the others.
  */
-function barOpacity(i: number, selected: number | null, faded?: boolean): number {
+export function barOpacity(i: number, selected: number | null, faded?: boolean): number {
   if (selected === i) return 1;
   if (selected != null) return faded ? 0.15 : 0.3;
   return faded ? 0.35 : 1;
@@ -450,10 +432,6 @@ const styles = StyleSheet.create({
   },
   hit: {
     flex: 1,
-  },
-  marker: {
-    position: 'absolute',
-    top: -4,
   },
   tick: {
     position: 'absolute',

@@ -15,8 +15,10 @@ import { buyPro, loadOffer, restorePurchases, setTestPro, useProStore } from '@/
 import { layout, useColors } from '@/theme';
 
 /** Once Pro is owned, each feature on the sheet opens the thing itself. */
-const OPENS: Record<ProFeature, Href> = {
+const OPENS: Record<ProFeature, Href | null> = {
   insights: '/insights',
+  // Widgets are added from the Home Screen, so there's nothing in the app to open.
+  widgets: null,
   'chart-values': '/',
   export: '/export',
   sync: '/settings/sync',
@@ -26,6 +28,7 @@ const OPENS: Record<ProFeature, Href> = {
 /** Closes the sheet (and Settings, when it was opened from there) and goes to the feature. */
 function openFeature(feature: ProFeature) {
   const to = OPENS[feature];
+  if (!to) return;
   if (router.canDismiss()) router.dismissAll();
   if (feature === 'insights' || feature === 'chart-values') router.navigate(to);
   else router.push(to);
@@ -105,7 +108,7 @@ export default function ProScreen() {
         {features.map((f) => (
           <Row
             key={f.key}
-            onPress={source ? () => openFeature(f.key) : undefined}
+            onPress={source && OPENS[f.key] ? () => openFeature(f.key) : undefined}
             leading={<Icon name={f.icon} size={20} color={c.tint} />}
             title={
               <Text variant="body" weight="600">

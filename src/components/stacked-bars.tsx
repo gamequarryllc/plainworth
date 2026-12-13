@@ -82,7 +82,7 @@ export function StackedBars({
                 top -= h + (j > 0 ? GAP : 0);
                 const y = top;
                 const fill = colors[k % colors.length];
-                const opacity = i === selected ? 1 : 0.35;
+                const opacity = i === selected ? 1 : 0.3;
                 // Only the top piece gets the rounded corners.
                 if (j === pieces.length - 1 && h > RADIUS) {
                   const r = RADIUS;
@@ -97,7 +97,7 @@ export function StackedBars({
               const x = i * slot + (slot - barW) / 2;
               const y = zero + GAP;
               const h = Math.max((v / max) * height - GAP, 0.5);
-              const opacity = i === selected ? 1 : 0.35;
+              const opacity = i === selected ? 1 : 0.3;
               const fill = belowColor ?? c.down;
               if (h > RADIUS) {
                 const r = RADIUS;
@@ -132,7 +132,7 @@ export function StackedBars({
             align="center"
             numberOfLines={1}
             color={i === selected ? 'text' : 'secondary'}
-            weight={i === selected ? '600' : '400'}
+            weight={i === selected ? '700' : '500'}
             style={[styles.label, { left: i * slot, width: slot }]}>
             {l}
           </Text>

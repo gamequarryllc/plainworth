@@ -53,7 +53,7 @@ export function TrendChart({
   count,
   series,
   labels = [],
-  height = 120,
+  height = 150,
   zero,
   marker,
   onScrub,

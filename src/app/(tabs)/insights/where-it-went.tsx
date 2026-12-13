@@ -13,7 +13,7 @@ import { useMoney } from '@/hooks/use-money';
 import { useToday } from '@/hooks/use-today';
 import { parseDateKey } from '@/lib/dates';
 import { monthsLabel, recentMonths, shownYear, spendingMonths, spendingYear, spendingYears } from '@/lib/insights';
-import { formatPercent, roundsToZero } from '@/lib/money';
+import { roundsToZero, sharePercent } from '@/lib/money';
 import { categoryTotals, groupTitle } from '@/lib/spending';
 import type { SpendGroup } from '@/lib/types';
 import { useStore } from '@/store';
@@ -82,7 +82,7 @@ export default function WhereItWentScreen() {
             <InsightCard
               key={group}
               label={groupTitle(group)}
-              sentence={`${whole(Math.round(total / cur.months))} a month ${said}, ${formatPercent(share)} of your spending.`}>
+              sentence={`${whole(Math.round(total / cur.months))} a month ${said}, ${sharePercent(share)} of your spending.`}>
               {list.map((x) => {
                 const change = compares ? x.monthly - (before.get(x.category.id) ?? 0) : null;
                 // Under 50 cents either way shows as $0, so it's the same: no sign, no color.
@@ -94,7 +94,7 @@ export default function WhereItWentScreen() {
                     value={`${whole(x.monthly)}/mo`}
                     share={x.share / top}
                     color={c.bar}
-                    note={change == null ? formatPercent(x.share) : same ? `Same as ${y - 1}` : `${signed(change)} vs ${y - 1}`}
+                    note={change == null ? sharePercent(x.share) : same ? `Same as ${y - 1}` : `${signed(change)} vs ${y - 1}`}
                     noteColor={change == null || same ? 'secondary' : change > 0 ? 'down' : 'up'}
                     onPress={preview ? undefined : () => openCategory(x.category.id)}
                   />

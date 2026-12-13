@@ -5,8 +5,9 @@ import Svg, { Line, Path } from 'react-native-svg';
 import { gridlines } from '@/lib/axis';
 import { useColors } from '@/theme';
 
-import { roundedTop, useBarScrub } from './bar-chart';
+import { BAR_RADIUS, barOpacity, barWidth, roundedTop, useBarScrub } from './bar-chart';
 import { Text } from './text';
+import { AXIS_WIDTH } from './year-pager';
 
 export interface ChangeBar {
   /** Up or down; null for a month with nothing to show. */
@@ -17,8 +18,8 @@ export interface ChangeBar {
   faded?: boolean;
 }
 
-/** Room on the right for the gridline labels. */
-const AXIS = 44;
+/** Room on the right for the gridline labels, as in BarChart. */
+const AXIS = AXIS_WIDTH;
 const PAD = 8;
 
 /**
@@ -58,16 +59,11 @@ export function ChangeBars({
   const { ticks, y } = changeTicks(scale ?? changeScale(bars, average), height);
   const zero = y(0);
   const slot = plotW / bars.length;
-  const barW = Math.min(18, Math.max(slot * 0.58, 4));
+  const barW = barWidth(slot);
   const avgY = average != null && Math.round(average / 100) !== 0 ? y(average) : null;
   const shownTicks = ticks.filter((t) => avgY == null || Math.abs(y(t) - avgY) > 13);
 
-  const opacity = (i: number) => {
-    const faded = bars[i].faded;
-    if (selected === i) return 1;
-    if (selected != null) return faded ? 0.15 : 0.3;
-    return faded ? 0.4 : 1;
-  };
+  const opacity = (i: number) => barOpacity(i, selected, bars[i].faded);
 
   return (
     <View>
@@ -209,7 +205,7 @@ export function ChangeAxis({
 
 /** A bar hanging down from `base`, `h` tall, rounded at the bottom only. */
 function roundedBottom(x: number, w: number, base: number, h: number): string {
-  const r = Math.min(4, w / 2, h);
+  const r = Math.min(BAR_RADIUS, w / 2, h);
   const end = base + h;
   const f = (n: number) => n.toFixed(2);
   return `M${f(x)},${f(base)}V${f(end - r)}A${r},${r} 0 0 0 ${f(x + r)},${f(end)}H${f(x + w - r)}A${r},${r} 0 0 0 ${f(x + w)},${f(end - r)}V${f(base)}Z`;

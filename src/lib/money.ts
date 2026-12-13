@@ -154,6 +154,17 @@ export function formatPercent(ratio: number, opts: { signed?: boolean } = {}): s
 }
 
 /**
+ * A part of a whole, like a category's share of spending: whole percents read
+ * cleaner in a list than 53.0% beside 7.15%. A sliver that rounds to 0 shows as "<1%".
+ */
+export function sharePercent(ratio: number): string {
+  if (!Number.isFinite(ratio)) return '—';
+  const pct = Math.round(ratio * 100);
+  if (pct === 0 && ratio > 0) return '<1%';
+  return `${pct}%`;
+}
+
+/**
  * Parse what someone typed into an amount field. Accepts "1,234.56", "$45",
  * and simple sums like "120+45.50-10". Returns cents, or null when empty/invalid.
  */

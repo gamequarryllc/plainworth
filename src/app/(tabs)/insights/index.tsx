@@ -4,11 +4,7 @@ import { Pressable, StyleSheet, View } from "react-native";
 import Animated, { FadeIn } from "react-native-reanimated";
 
 import { BarAxis, BarChart } from "@/components/bar-chart";
-import {
-  CategoryPills,
-  categoryBars,
-  useGroupColor,
-} from "@/components/category-trend";
+import { CategoryCard, Readout } from "@/components/category-trend";
 import { EmptyState } from "@/components/empty-state";
 import { Icon } from "@/components/icon";
 import { IncomeSources } from "@/components/income-sources";
@@ -26,8 +22,8 @@ import {
   InsightsUnlocked,
   InsightsWaiting,
   PreviewFooter,
+  useInsightLock,
   useInsightsPreview,
-  useInsightsWaiting,
 } from "@/components/insights-preview";
 import { Row, Section } from "@/components/list";
 import { SampleBanner, SampleData, startNetWorth, startSpending, useSampleGuard } from "@/components/sample";
@@ -43,15 +39,8 @@ import {
   type TrendLabel,
 } from "@/components/trend-chart";
 import { useEmergencyFund } from "@/hooks/use-emergency-fund";
-import { useMoney } from "@/hooks/use-money";
 import { useToday } from "@/hooks/use-today";
-import {
-  averageOf,
-  categoryMonths,
-  categoryYearMonths,
-  categoryYears,
-  chartableCategories,
-} from "@/lib/category-trend";
+import { chartableCategories } from "@/lib/category-trend";
 import { dayNumber, MONTHS, MONTHS_SHORT, parseDateKey } from "@/lib/dates";
 import {
   firstYear,
@@ -62,7 +51,7 @@ import {
   spendingYears,
   type Month,
 } from "@/lib/insights";
-import { formatPercent, MASK, roundsToZero } from "@/lib/money";
+import { MASK, roundsToZero, sharePercent } from "@/lib/money";
 import { STORE_SHOTS } from "@/lib/store-shots";
 import {
   goalStatus,
@@ -98,10 +87,9 @@ import {
 } from "@/lib/trends";
 import { accountNames, formatMonths, fundBalance, fundStatus, sampleFund } from "@/lib/emergency";
 import { categoryTotals } from "@/lib/spending";
-import type { SpendCategory, SpendingGoal } from "@/lib/types";
+import type { SpendingGoal } from "@/lib/types";
 import { SampleContext, useStore } from "@/store";
 import { usePreviewing, useSampleOn } from "@/store/sample-hidden";
-import { openPaywall } from "@/store/pro";
 import { useSections } from "@/store/sections";
 import { useColors } from "@/theme";
 
@@ -221,22 +209,7 @@ function useCards(cards: (ReactElement | null)[]): ReactElement[] {
  * For a card in the Pro preview: amounts come out masked, the card opens Pro
  * when tapped, and its sentence is a teaser instead of the answer.
  */
-function useLock() {
-  const preview = useInsightsPreview();
-  const waiting = useInsightsWaiting();
-  const locked = preview || waiting != null;
-  const money = useMoney();
-  return {
-    locked,
-    money: (locked ? () => MASK : money) as typeof money,
-    card: preview
-      ? { locked: true, onPress: () => openPaywall("insights") }
-      : waiting != null
-        ? { waiting }
-        : {},
-    text: (answer: string, teaser: string) => (locked ? teaser : answer),
-  };
-}
+const useLock = useInsightLock;
 
 const shortMonth = (m: Month) => `${MONTHS_SHORT[m.month - 1]} ${m.year}`;
 const lastIndex = (values: (number | null)[]) =>
@@ -500,7 +473,7 @@ function DistributionCard() {
                 {cat.name}
               </Text>
               <Text tabular color="secondary" style={styles.mixShare}>
-                {lock.locked ? "••" : formatPercent(shareAt(at, k))}
+                {lock.locked ? "••" : sharePercent(shareAt(at, k))}
               </Text>
               <Text tabular style={styles.mixValue}>
                 {money(d.values[at][k], { whole: true })}
@@ -805,7 +778,7 @@ function HeadedCard({
       />
       <TrendChart
         count={count}
-        height={130}
+        height={150}
         series={[
           ...(goalLine
             ? [{ values: goalLine, color: c.warning, dashed: true }]
@@ -1541,119 +1514,6 @@ function CreepCard({ all }: { all: CreepMonth[] }) {
   );
 }
 
-/**
- * One category at a time, month by month for a year, like Screen Time's
- * daily bars: eating out at $150 in January and $500 by October shows at a
- * glance. Pills pick the category; swipe the chart for other years.
- */
-function CategoryCard({ categories }: { categories: SpendCategory[] }) {
-  const lock = useLock();
-  const money = lock.money;
-  const groupColor = useGroupColor();
-  const today = useToday();
-  const thisYear = parseDateKey(today).y;
-  const spend = useStore((s) => s.spend);
-  const spendCategories = useStore((s) => s.spendCategories);
-  const hidden = useStore((s) => s.settings.hideAmounts);
-  const [picked, setPicked] = useState<string | null>(null);
-  const [pickedYear, setPickedYear] = useState<number | null>(null);
-  const [at, setAt] = useState<number | null>(null);
-  const category = categories.find((x) => x.id === picked) ?? categories[0];
-  const whole = (cents: number) => money(cents, { whole: true });
-
-  const all = categoryMonths({ spend, spendCategories }, category.id, today);
-  const perYear = categoryYears(all);
-  const years = perYear.map((y) => y.year).reverse();
-  // Locked, it stays on the newest year: swiping to other years is part of Pro.
-  const year = shownYear(years, lock.locked ? null : pickedYear, thisYear);
-  const months = categoryYearMonths(all, year);
-  const average = averageOf(months);
-  const prev = perYear.find((y) => y.year === year - 1)?.monthly;
-  let sentence: string;
-  if (average == null) {
-    sentence = `Nothing entered for ${category.name} yet.`;
-  } else {
-    const said = `${whole(average)} a month ${year === thisYear ? "this year" : `in ${year}`}`;
-    if (prev == null) sentence = `${said}.`;
-    else if (average === prev || (prev > 0 && Math.abs(average / prev - 1) < 0.05))
-      sentence = `${said}, same as ${year - 1}.`;
-    else
-      sentence = `${said}, ${average > prev ? "up" : "down"} ${whole(Math.abs(average - prev))} from ${year - 1}.`;
-  }
-  const pick = (id: string) => {
-    setPicked(id);
-    setAt(null);
-  };
-  const pickYear = (y: number) => {
-    setPickedYear(y);
-    setAt(null);
-  };
-  const verb = category.group === "income" ? "Earned" : "Spent";
-  const selected = at != null ? months[at] : null;
-  // One scale for every year, so the bars read as one long chart as the years slide by.
-  const scale = Math.max(0, ...all.map((m) => m.value ?? 0));
-  const formatTick =
-    hidden || lock.locked ? undefined : (v: number) => money(v, { compact: true, whole: true });
-
-  return (
-    <InsightCard
-      label="By Category"
-      sentence={lock.text(
-        sentence,
-        "See how each category, like eating out or rent, changes month to month.",
-      )}
-      note="Compares the year’s average month with the year before. Counts each month once it’s over. Swipe the chart for other years."
-      {...lock.card}
-    >
-      <CategoryPills
-        categories={categories}
-        value={category.id}
-        onChange={pick}
-        locked={lock.locked}
-      />
-      <YearFade year={year}>
-        {selected ? (
-          <Readout
-            title={`${MONTHS[selected.month - 1]} ${selected.year}`}
-            items={[
-              {
-                label: verb,
-                value: selected.value == null ? "Nothing entered" : whole(selected.value),
-              },
-            ]}
-          />
-        ) : (
-          <Readout
-            title={String(year)}
-            items={average != null ? [{ label: "Average", value: `${whole(average)}/mo` }] : []}
-          />
-        )}
-      </YearFade>
-      <YearPager
-        years={years}
-        value={year}
-        onChange={pickYear}
-        locked={lock.locked}
-        render={(y) => {
-          const ms = categoryYearMonths(all, y);
-          return (
-            <BarChart
-              bars={categoryBars(ms, money)}
-              color={groupColor(category.group)}
-              average={averageOf(ms)}
-              selected={y === year ? at : null}
-              onSelect={lock.locked || y !== year ? undefined : setAt}
-              height={130}
-              scale={scale}
-              bare
-            />
-          );
-        }}
-        axis={<BarAxis scale={scale} height={130} formatTick={formatTick} average={average} />}
-      />
-    </InsightCard>
-  );
-}
 
 /** What came in this year, by source. Nothing to show without income entered. */
 function IncomeCard() {
@@ -1714,7 +1574,7 @@ function WhereItWentCard() {
     <InsightCard
       label="Where It Went"
       sentence={lock.text(
-        `${top.category.name} took ${formatPercent(top.share)} of your spending ${when}.`,
+        `${top.category.name} took ${sharePercent(top.share)} of your spending ${when}.`,
         "See every category a month on average, and how each compares with last year.",
       )}
       note={
@@ -1760,7 +1620,7 @@ function WhereItWentCard() {
                   lock.locked
                     ? MASK
                     : change == null
-                      ? formatPercent(x.share)
+                      ? sharePercent(x.share)
                       : roundsToZero(change)
                         ? `Same as ${y - 1}`
                         : `${signed(change)} vs ${y - 1}`
@@ -1779,41 +1639,6 @@ function WhereItWentCard() {
         }}
       />
     </InsightCard>
-  );
-}
-
-/** What's under the finger, in place of the chart's key while dragging. */
-function Readout({
-  title,
-  items,
-}: {
-  title: string;
-  items: { label: string; value: string; color?: string }[];
-}) {
-  return (
-    <View style={styles.readout}>
-      <Text variant="footnote" weight="600" numberOfLines={1}>
-        {title}
-      </Text>
-      {items.map((it) => (
-        <Text
-          key={it.label}
-          variant="footnote"
-          color="secondary"
-          numberOfLines={1}
-        >
-          {`${it.label} `}
-          <Text
-            variant="footnote"
-            weight="600"
-            tabular
-            color={it.color ?? "text"}
-          >
-            {it.value}
-          </Text>
-        </Text>
-      ))}
-    </View>
   );
 }
 

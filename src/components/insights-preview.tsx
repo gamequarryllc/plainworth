@@ -1,5 +1,9 @@
 import { createContext, useContext, type ReactNode } from 'react';
 
+import { useMoney } from '@/hooks/use-money';
+import { MASK } from '@/lib/money';
+import { openPaywall } from '@/store/pro';
+
 // Two contexts so that only the footer itself re-renders when a new footer
 // element comes in. If the screens re-rendered too, their header options would
 // be set again on every render of the stack, which never settles.
@@ -51,4 +55,25 @@ export function useInsightsPreview(): boolean {
 /** The preview's footer, for the end of each Insights page. Nothing outside the preview. */
 export function PreviewFooter() {
   return <>{useContext(FooterContext)}</>;
+}
+
+/**
+ * How an Insights card shows: locked in the Pro preview (numbers masked, a tap
+ * opens Pro), waiting while there isn't enough history, or open.
+ */
+export function useInsightLock() {
+  const preview = useInsightsPreview();
+  const waiting = useInsightsWaiting();
+  const locked = preview || waiting != null;
+  const money = useMoney();
+  return {
+    locked,
+    money: (locked ? () => MASK : money) as typeof money,
+    card: preview
+      ? { locked: true, onPress: () => openPaywall('insights') }
+      : waiting != null
+        ? { waiting }
+        : {},
+    text: (answer: string, teaser: string) => (locked ? teaser : answer),
+  };
 }
