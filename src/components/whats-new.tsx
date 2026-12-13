@@ -1,82 +1,160 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Animated, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { Animated, Pressable, ScrollView, StyleSheet, Switch, useWindowDimensions, View, type ScrollViewInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { MONTHS_SHORT, todayKey } from '@/lib/dates';
+import { useMoney } from '@/hooks/use-money';
 import { haptics } from '@/lib/haptics';
-import { netWorthHistory } from '@/lib/trends';
-import type { WhatsNewRelease } from '@/lib/whats-new';
+import type { WhatsNewItem, WhatsNewPicture, WhatsNewRelease } from '@/lib/whats-new';
 import { usePro } from '@/store/pro';
-import { sampleData } from '@/store/sample';
 import { closeWhatsNew, useWhatsNew } from '@/store/whats-new';
 import { layout, useColors } from '@/theme';
 
 import { Button } from './button';
-import { ChangeBars } from './change-bars';
-import { Icon } from './icon';
+import { Row, Section } from './list';
 import { ProBadge } from './pro-badge';
+import { BiggestMoversCard, DebtFreeCard, MilestonesCard, MonthlyChangeCard, type Lock } from './progress-cards';
+import { SampleData } from './sample';
 import { Text } from './text';
 
 /**
- * The What's New page itself: a picture of the headline feature, then each new
- * thing as an icon, a name and one line, then Continue. PRO capsules show only
- * to people without Pro.
+ * The What's New pages: one per change, each with the real thing pictured
+ * (drawn from the sample, so it looks the way it will once in use), a NEW or
+ * CHANGED tag with where to find it, and a line on what it does now. Swipe or
+ * tap Next; the last page's button closes it.
  */
-export function WhatsNewSheet({ release, onDone }: { release: WhatsNewRelease; onDone: () => void }) {
+export function WhatsNewSheet({
+  release,
+  onDone,
+  start = 0,
+}: {
+  release: WhatsNewRelease;
+  onDone: () => void;
+  start?: number;
+}) {
   const c = useColors();
   const insets = useSafeAreaInsets();
-  const pro = usePro();
-  const bars = useExampleBars();
+  const { width } = useWindowDimensions();
+  const pager = useRef<ScrollViewInstance>(null);
+  const [page, setPage] = useState(start);
+  const [height, setHeight] = useState(0);
+  const count = release.items.length;
+  const last = page >= count - 1;
+
+  const next = () => {
+    haptics.selection();
+    pager.current?.scrollTo({ x: (page + 1) * width, animated: true });
+    setPage(page + 1);
+  };
 
   return (
-    <View style={[styles.sheet, { backgroundColor: c.background, paddingBottom: insets.bottom + 8 }]}>
-      <ScrollView contentContainerStyle={[styles.content, { paddingTop: insets.top + 28 }]} showsVerticalScrollIndicator={false}>
-        <Text variant="largeTitle" align="center">
-          What’s New
+    <View style={[styles.sheet, { backgroundColor: c.background, paddingTop: insets.top + 8, paddingBottom: insets.bottom + 8 }]}>
+      <View style={styles.top}>
+        <Text variant="subheadline" color="secondary" weight="600">
+          What’s New in {release.version}
         </Text>
-        <Text variant="subheadline" color="secondary" align="center" style={{ marginTop: 4 }}>
-          Plainworth {release.version}
-        </Text>
-
-        <View style={[styles.hero, { backgroundColor: c.card }]} pointerEvents="none">
-          <View style={styles.heroTop}>
-            <Text variant="footnote" color="secondary" weight="600">
-              Monthly Change
+        {last ? null : (
+          <Pressable onPress={onDone} hitSlop={12} accessibilityRole="button" style={styles.skip}>
+            <Text variant="body" color="tint">
+              Skip
             </Text>
-            <Text variant="caption" color="tertiary">
-              Example
-            </Text>
-          </View>
-          <ChangeBars bars={bars} height={96} />
+          </Pressable>
+        )}
+      </View>
+      <View style={{ flex: 1 }} onLayout={(e) => setHeight(e.nativeEvent.layout.height)}>
+        {height > 0 ? (
+          <ScrollView
+            ref={pager}
+            horizontal
+            pagingEnabled
+            contentOffset={{ x: start * width, y: 0 }}
+            showsHorizontalScrollIndicator={false}
+            onMomentumScrollEnd={(e) => setPage(Math.round(e.nativeEvent.contentOffset.x / width))}>
+            {release.items.map((item) => (
+              <ItemPage key={item.title} item={item} width={width} height={height} />
+            ))}
+          </ScrollView>
+        ) : null}
+      </View>
+      {count > 1 ? (
+        <View style={styles.dots}>
+          {release.items.map((item, i) => (
+            <View key={item.title} style={[styles.dot, { backgroundColor: i === page ? c.text : c.tertiary }]} />
+          ))}
         </View>
-
-        {release.items.map((item) => (
-          <View key={item.title} style={styles.item} accessible accessibilityLabel={`${item.title}${item.pro && !pro ? ', Pro' : ''}. ${item.text}`}>
-            <View style={styles.iconBox}>
-              <Icon name={item.icon} size={26} color={c.tint} />
-            </View>
-            <View style={{ flex: 1 }}>
-              <View style={styles.titleRow}>
-                <Text variant="headline" style={{ flexShrink: 1 }}>
-                  {item.title}
-                </Text>
-                {item.pro && !pro ? <ProBadge /> : null}
-              </View>
-              <Text variant="subheadline" color="secondary" style={{ marginTop: 2 }}>
-                {item.text}
-              </Text>
-            </View>
-          </View>
-        ))}
-      </ScrollView>
-      <Button title="Continue" onPress={onDone} style={styles.button} />
+      ) : null}
+      <Button title={last ? 'Done' : 'Next'} onPress={last ? onDone : next} style={styles.button} />
     </View>
   );
 }
 
+function ItemPage({ item, width, height }: { item: WhatsNewItem; width: number; height: number }) {
+  const c = useColors();
+  const pro = usePro();
+  const isNew = item.kind === 'new';
+  return (
+    <View style={{ width, height }} accessible={false}>
+      <View style={styles.words}>
+        <View style={styles.tagRow}>
+          <View style={[styles.tag, { backgroundColor: isNew ? c.up : c.tint }]}>
+            <Text variant="caption" weight="700" color="#FFFFFF" style={styles.tagText}>
+              {isNew ? 'NEW' : 'CHANGED'}
+            </Text>
+          </View>
+          <Text variant="footnote" color="secondary">
+            {item.where}
+          </Text>
+          {item.pro && !pro ? <ProBadge /> : null}
+        </View>
+        <Text variant="title1" style={{ marginTop: 10 }}>
+          {item.title}
+        </Text>
+        <Text variant="body" color="secondary" style={{ marginTop: 6 }}>
+          {item.text}
+        </Text>
+      </View>
+      <View style={styles.pictureArea} pointerEvents="none">
+        <View style={[styles.frame, { borderColor: c.separator, backgroundColor: c.background }]}>
+          <SampleData>
+            <Picture which={item.picture} />
+          </SampleData>
+        </View>
+        <Text variant="caption" color="tertiary" align="center" style={{ marginTop: 6 }}>
+          Example numbers
+        </Text>
+      </View>
+    </View>
+  );
+}
+
+/** The real card or setting, unlocked, reading the sample around it. */
+function Picture({ which }: { which: WhatsNewPicture }) {
+  const money = useMoney();
+  const lock: Lock = { locked: false, money, card: {}, text: (answer) => answer };
+  switch (which) {
+    case 'monthly-change':
+      return <MonthlyChangeCard lock={lock} />;
+    case 'milestones':
+      return <MilestonesCard lock={lock} />;
+    case 'debt-free':
+      return <DebtFreeCard lock={lock} />;
+    case 'movers':
+      return <BiggestMoversCard lock={lock} />;
+    case 'show-switches':
+      return (
+        <View style={{ paddingVertical: 8 }}>
+          <Section header="Show" footer="Hidden tabs keep their data. Net Worth or Spending always stays on.">
+            <Row title="Net Worth" accessory={<Switch value disabled />} />
+            <Row title="Spending" accessory={<Switch value={false} />} />
+            <Row title="Insights" accessory={<Switch value />} />
+          </Section>
+        </View>
+      );
+  }
+}
+
 /**
  * Over the whole app, once after an update with something new (see
- * store/whats-new). Slides up like a sheet and fades away on Continue. The
+ * store/whats-new). Slides up like a sheet and back down when closed. The
  * lock screen still covers it.
  */
 export function WhatsNew() {
@@ -108,26 +186,17 @@ export function WhatsNew() {
   );
 }
 
-/** The sample's last twelve months of net worth change, for the picture at the top. */
-function useExampleBars() {
-  return useMemo(() => {
-    const data = sampleData();
-    const history = netWorthHistory(data, todayKey()).slice(-12);
-    return history.map((m) => ({
-      value: m.change,
-      label: MONTHS_SHORT[m.month - 1][0],
-      faded: !m.finished,
-    }));
-  }, []);
-}
-
 const styles = StyleSheet.create({
   sheet: { flex: 1 },
-  content: { paddingHorizontal: layout.margin + 8, paddingBottom: 16 },
-  hero: { borderRadius: 20, padding: 14, paddingBottom: 6, marginTop: 24, marginBottom: 26 },
-  heroTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 8 },
-  item: { flexDirection: 'row', gap: 14, alignItems: 'flex-start', marginBottom: 22 },
-  iconBox: { width: 36, alignItems: 'center', paddingTop: 2 },
-  titleRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  top: { height: 34, alignItems: 'center', justifyContent: 'center', paddingHorizontal: layout.margin },
+  skip: { position: 'absolute', right: layout.margin },
+  words: { paddingHorizontal: layout.margin + 8, paddingTop: 12 },
+  tagRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  tag: { borderRadius: 6, paddingHorizontal: 7, paddingVertical: 2 },
+  tagText: { letterSpacing: 0.5 },
+  pictureArea: { flex: 1, justifyContent: 'center', paddingVertical: 12 },
+  frame: { marginHorizontal: layout.margin, borderRadius: 22, borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden', paddingVertical: 4 },
+  dots: { flexDirection: 'row', justifyContent: 'center', gap: 8, marginVertical: 12 },
+  dot: { width: 7, height: 7, borderRadius: 3.5 },
   button: { height: 52, borderRadius: 26, marginHorizontal: layout.margin },
 });

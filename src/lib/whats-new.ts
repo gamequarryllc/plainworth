@@ -4,13 +4,19 @@
  * version left out (a small fix) shows nothing. A fresh install never sees it,
  * since the first-open pages already show what Plainworth does.
  */
-import type { SFSymbol } from 'sf-symbols-typescript';
+
+/** The picture drawn above an item: the real card or setting, filled with the sample. */
+export type WhatsNewPicture = 'monthly-change' | 'milestones' | 'debt-free' | 'movers' | 'show-switches';
 
 export interface WhatsNewItem {
-  icon: SFSymbol;
+  /** New: wasn't there before. Changed: works differently now. */
+  kind: 'new' | 'changed';
+  /** Where to find it, like "Insights › Net Worth". */
+  where: string;
   title: string;
-  /** One short line. */
+  /** What it does now, in one or two short sentences. No vague "improved". */
   text: string;
+  picture: WhatsNewPicture;
   /** Shows the PRO capsule. */
   pro?: boolean;
 }
@@ -20,33 +26,53 @@ export interface WhatsNewRelease {
   items: WhatsNewItem[];
 }
 
-/** Newest first. Keep each to 3 or 4 items with one short line each. */
+/**
+ * Newest first. Only for a version with a change people will notice; a fix-only
+ * version gets no entry and shows nothing. One page per change, each with the
+ * real thing pictured and what it does now.
+ */
 export const RELEASES: WhatsNewRelease[] = [
   {
     version: '1.2.4',
     items: [
       {
-        icon: 'chart.bar.xaxis',
+        kind: 'new',
+        where: 'Insights › Net Worth',
         title: 'Monthly Change',
-        text: 'How much your net worth moved this month, at the top of Insights.',
+        text: 'How much your net worth went up or down this month, now first in Insights. Tap a bar to see any month.',
+        picture: 'monthly-change',
         pro: true,
       },
       {
-        icon: 'flag.checkered',
-        title: 'Milestones and Debt-Free',
-        text: 'The round numbers you’ve passed, and when your debts will be gone.',
+        kind: 'new',
+        where: 'Insights › Net Worth',
+        title: 'Milestones',
+        text: 'Each round number you’ve reached, like $50K or $100K, how long it took, and the next one.',
+        picture: 'milestones',
         pro: true,
       },
       {
-        icon: 'arrow.up.arrow.down',
+        kind: 'new',
+        where: 'Insights › Net Worth',
+        title: 'Debt-Free',
+        text: 'The month your debts will be paid off at the pace you’re paying them down.',
+        picture: 'debt-free',
+        pro: true,
+      },
+      {
+        kind: 'new',
+        where: 'Insights › Net Worth',
         title: 'Biggest Movers',
-        text: 'The accounts that moved your net worth most this year.',
+        text: 'The accounts that grew or dropped the most this year, each with its own chart.',
+        picture: 'movers',
         pro: true,
       },
       {
-        icon: 'switch.2',
+        kind: 'new',
+        where: 'Settings › Show',
         title: 'Show only what you use',
-        text: 'Track only Net Worth or only Spending. Change it in Settings.',
+        text: 'Only track net worth? Turn Spending off and its tab goes away. Your numbers stay.',
+        picture: 'show-switches',
       },
     ],
   },

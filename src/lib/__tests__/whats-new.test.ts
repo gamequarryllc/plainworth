@@ -3,7 +3,7 @@ import { test } from 'node:test';
 
 import { compareVersions, latestRelease, releaseToShow, RELEASES, type WhatsNewRelease } from '../whats-new';
 
-const notes = (version: string): WhatsNewRelease => ({ version, items: [{ icon: 'star', title: version, text: '' }] });
+const notes = (version: string): WhatsNewRelease => ({ version, items: [{ kind: 'new', where: '', title: version, text: '', picture: 'milestones' }] });
 const releases = [notes('1.3.0'), notes('1.2.4')];
 
 test('compares versions part by part', () => {
@@ -41,8 +41,8 @@ test('going back to an older version shows nothing', () => {
 
 test('the real notes stay short', () => {
   for (const r of RELEASES) {
-    assert.ok(r.items.length >= 3 && r.items.length <= 4, `${r.version} has ${r.items.length} items`);
-    for (const item of r.items) assert.ok(item.text.length <= 80, `${item.title} is too long`);
+    assert.ok(r.items.length >= 1 && r.items.length <= 5, `${r.version} has ${r.items.length} items`);
+    for (const item of r.items) assert.ok(item.text.length <= 110, `${item.title} is too long`);
   }
   assert.equal(latestRelease()?.version, RELEASES[0].version);
 });
