@@ -8,6 +8,7 @@ type MaterialName = Extract<SymbolViewProps['name'], { android?: unknown }>['and
 
 /** SF Symbols on iOS, Material Symbols on Android and web. */
 const MATERIAL: Partial<Record<SFSymbol, MaterialName>> = {
+  'square.grid.2x2': 'widgets',
   plus: 'add',
   minus: 'remove',
   'plus.circle.fill': 'add_circle',
