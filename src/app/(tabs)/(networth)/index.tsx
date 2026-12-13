@@ -353,7 +353,7 @@ function NetWorthScreen({ sample }: { sample?: boolean }) {
         />
       ) : null}
       <>
-        <TrendHeader label={label ?? "Net Worth"} current={totals.net} series={series} hideChange />
+        <TrendHeader title={label ?? "Net Worth"} current={totals.net} series={series} hideChange />
 
         {view === "categories" ? categorySections : accountSections}
       </>

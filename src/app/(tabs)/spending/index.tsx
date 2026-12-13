@@ -149,7 +149,7 @@ function SpendingScreen({ sample }: { sample?: boolean }) {
       ) : null}
       <>
         {/* Same as Net Worth: chart on top, the number under it docks at the top as you scroll. */}
-        <CollapseChart>
+        <CollapseChart title="Spending">
           {/* Swipe the chart sideways for earlier years, the way the Insights charts work. */}
           <YearPager
             style={styles.chart}

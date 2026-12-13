@@ -27,12 +27,15 @@ import { Text } from './text';
  * to read past values. Shared by net worth, categories and accounts.
  */
 export function TrendHeader({
+  title,
   label,
   current,
   series,
   invert,
   hideChange,
 }: {
+  /** A tab's big page name above the chart (collapsing pages only). */
+  title?: string;
   label?: string;
   current: number;
   series: SeriesPoint[];
@@ -135,7 +138,7 @@ export function TrendHeader({
   if (collapse) {
     return (
       <>
-        <CollapseChart>{chartEl}</CollapseChart>
+        <CollapseChart title={title}>{chartEl}</CollapseChart>
         {heroEl}
       </>
     );

@@ -1,6 +1,10 @@
 import { createContext, useContext, type ReactNode, type RefObject } from 'react';
-import type { HostInstance, ScrollViewInstance } from 'react-native';
+import { StyleSheet, type HostInstance, type ScrollViewInstance } from 'react-native';
 import Animated, { Extrapolation, interpolate, useAnimatedStyle, type SharedValue } from 'react-native-reanimated';
+
+import { layout } from '@/theme';
+
+import { Text } from './text';
 
 /**
  * The page header collapses the way Alex's reference app does: as the page
@@ -60,10 +64,32 @@ export function useChartDrift(collapse: Collapse | null) {
 /** Space between the top buttons and the chart on a collapsing page. */
 const CHART_TOP = 14;
 
-export function CollapseChart({ children }: { children: ReactNode }) {
+export function CollapseChart({ title, children }: { title?: string; children: ReactNode }) {
   const collapse = useCollapse();
   const fade = useChartDrift(collapse);
   if (!collapse) return <>{children}</>;
-  // A little room under the top buttons before the chart starts.
-  return <Animated.View style={[{ paddingTop: CHART_TOP }, fade]}>{children}</Animated.View>;
+  // A tab's big page name sits right under the top buttons, then the chart.
+  // Without one, a little room under the buttons before the chart starts.
+  return (
+    <Animated.View style={[{ paddingTop: title ? TITLE_TOP : CHART_TOP }, fade]}>
+      {title ? (
+        <Text
+          variant="largeTitle"
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          minimumFontScale={0.7}
+          accessibilityRole="header"
+          style={styles.title}>
+          {title}
+        </Text>
+      ) : null}
+      {children}
+    </Animated.View>
+  );
 }
+
+const TITLE_TOP = 2;
+
+const styles = StyleSheet.create({
+  title: { paddingHorizontal: layout.margin, marginBottom: 10 },
+});
