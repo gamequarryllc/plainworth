@@ -10,14 +10,22 @@ import {
   Pressable,
   StyleSheet,
   View,
+  type LayoutChangeEvent,
   type StyleProp,
   type ViewStyle,
 } from "react-native";
 
-import Animated, { FadeIn, FadeOut, LinearTransition } from "react-native-reanimated";
+import Animated, {
+  FadeIn,
+  FadeOut,
+  LinearTransition,
+  useAnimatedStyle,
+  useSharedValue,
+} from "react-native-reanimated";
 
 import { layout, useColors } from "@/theme";
 
+import { useCollapse, type Collapse } from "./collapse";
 import { Icon } from "./icon";
 import { Text } from "./text";
 
@@ -39,6 +47,12 @@ interface SectionProps {
   inset?: number;
   /** Each row in its own rounded box with a small gap, inset from the screen edges (account lists). */
   cards?: boolean;
+  /**
+   * On a collapsing page, the header sticks just under the docked number while
+   * the section's rows scroll beneath it, and the next section's header pushes
+   * it out. The section must be a direct child of the page's content.
+   */
+  sticky?: boolean;
 }
 
 /** Rows inside a card list use a little less side padding, since the box is already inset. */
@@ -61,16 +75,23 @@ export function Section({
   style,
   inset = layout.margin,
   cards,
+  sticky,
 }: SectionProps) {
   const c = useColors();
+  const collapse = useCollapse();
+  const stick = useStickyHeader(sticky ? collapse : null);
   const rows = Children.toArray(children).filter((child) =>
     isValidElement(child),
   );
+  const on = !!(sticky && collapse && header);
   return (
-    <View style={[styles.section, style]}>
+    <View style={[styles.section, style]} onLayout={on ? stick.onSection : undefined}>
       {title}
       {header ? (
-        <View style={styles.header}>
+        <Animated.View
+          onLayout={on ? stick.onHeader : undefined}
+          style={on ? [styles.stickyHeader, { backgroundColor: c.background }, stick.style] : styles.header}
+        >
           <Text
             variant="footnote"
             color="secondary"
@@ -90,7 +111,7 @@ export function Section({
             </Text>
           ) : null}
           {headerAccessory}
-        </View>
+        </Animated.View>
       ) : null}
       {rows.length > 0 && cards ? (
         <CardRowContext.Provider value>
@@ -326,6 +347,17 @@ const styles = StyleSheet.create({
     marginHorizontal: layout.margin,
     marginBottom: 6,
   },
+  // Same place as `header`, but full width on the page's color, so rows hide beneath it when it sticks.
+  stickyHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    paddingHorizontal: layout.margin,
+    paddingTop: 4,
+    marginTop: -4,
+    paddingBottom: 6,
+    zIndex: 1,
+  },
   headerText: {
     flex: 1,
   },
@@ -395,3 +427,31 @@ const styles = StyleSheet.create({
     flex: 1,
   },
 });
+
+/**
+ * Keeps a section header just under the docked number while its section
+ * scrolls past, then lets it go with the section's end, like iOS's plain
+ * table headers.
+ */
+function useStickyHeader(collapse: Collapse | null) {
+  const sectionY = useSharedValue(-1);
+  const sectionH = useSharedValue(0);
+  const headerH = useSharedValue(0);
+  const offset = collapse?.offset;
+  const inset = collapse?.inset;
+  const dock = collapse?.dock;
+  const style = useAnimatedStyle(() => {
+    if (!offset || !inset || !dock || sectionY.value < 0) return { transform: [{ translateY: 0 }] };
+    const scrolled = offset.value + inset.value + dock.value - sectionY.value;
+    const most = Math.max(0, sectionH.value - headerH.value);
+    return { transform: [{ translateY: Math.min(most, Math.max(0, scrolled)) }] };
+  });
+  return {
+    style,
+    onSection: (e: LayoutChangeEvent) => {
+      sectionY.set(e.nativeEvent.layout.y);
+      sectionH.set(e.nativeEvent.layout.height);
+    },
+    onHeader: (e: LayoutChangeEvent) => headerH.set(e.nativeEvent.layout.height),
+  };
+}

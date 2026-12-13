@@ -261,6 +261,7 @@ function NetWorthScreen({ sample }: { sample?: boolean }) {
             : undefined
         }
         cards
+        sticky
         style={styles.listSection}
       >
         {items.map((s) => (
@@ -302,6 +303,7 @@ function NetWorthScreen({ sample }: { sample?: boolean }) {
         header={title}
         headerAccessory={sortButton(kind)}
         cards
+        sticky
         style={styles.listSection}
       >
         {sortedGroups.map(({ category, items, total }) => {
@@ -351,7 +353,7 @@ function NetWorthScreen({ sample }: { sample?: boolean }) {
         />
       ) : null}
       <>
-        <TrendHeader label={label} current={totals.net} series={series} hideChange />
+        <TrendHeader label={label ?? "Net Worth"} current={totals.net} series={series} hideChange />
 
         {view === "categories" ? categorySections : accountSections}
       </>
