@@ -15,7 +15,7 @@ export default function SpendingLayout() {
           {children}
         </SampleScreen>
       )}>
-      <Stack.Screen name="index" options={{ title: 'Spending', headerLargeTitleEnabled: true }} />
+      <Stack.Screen name="index" options={{ title: 'Spending', headerTitle: '', headerLargeTitleEnabled: false }} />
     </Stack>
   );
 }

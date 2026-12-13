@@ -1,6 +1,6 @@
-import { createContext, useContext, type RefObject } from 'react';
+import { createContext, useContext, type ReactNode, type RefObject } from 'react';
 import type { HostInstance, ScrollViewInstance } from 'react-native';
-import { Extrapolation, interpolate, useAnimatedStyle, type SharedValue } from 'react-native-reanimated';
+import Animated, { Extrapolation, interpolate, useAnimatedStyle, type SharedValue } from 'react-native-reanimated';
 
 /**
  * The page header collapses the way Alex's reference app does: as the page
@@ -51,4 +51,15 @@ export function useChartDrift(collapse: Collapse | null) {
     const top = collapse.heroTop.value;
     return { opacity: interpolate(scrolled, [top * 0.25, top * 0.9], [1, 0], Extrapolation.CLAMP) };
   });
+}
+
+/**
+ * Wraps the chart above a collapsing page's big number (Net Worth, Spending,
+ * accounts, categories), so every page fades it the same way.
+ */
+export function CollapseChart({ children }: { children: ReactNode }) {
+  const collapse = useCollapse();
+  const fade = useChartDrift(collapse);
+  if (!collapse) return <>{children}</>;
+  return <Animated.View style={fade}>{children}</Animated.View>;
 }
