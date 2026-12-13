@@ -100,7 +100,7 @@ export function Hero({ label, value, caption }: { label?: string; value: string;
   }
 
   return (
-    <Animated.View onLayout={measure} pointerEvents="box-none" style={[styles.hero, styles.docking, dockStyle]}>
+    <Animated.View onLayout={measure} pointerEvents="box-none" style={[styles.hero, styles.docking, !caption && styles.noCaption, dockStyle]}>
       <Animated.View
         pointerEvents="none"
         style={[styles.backdrop, { backgroundColor: c.background }, backdrop]}
@@ -115,9 +115,12 @@ export function Hero({ label, value, caption }: { label?: string; value: string;
           {value}
         </Text>
       </Animated.View>
-      <Animated.View pointerEvents={docked ? 'none' : 'box-none'} style={[styles.caption, styles.centered, captionStyle]}>
-        {caption}
-      </Animated.View>
+      {/* No empty caption row: with nothing under the number (Net Worth), the list starts right after it. */}
+      {caption ? (
+        <Animated.View pointerEvents={docked ? 'none' : 'box-none'} style={[styles.caption, styles.centered, captionStyle]}>
+          {caption}
+        </Animated.View>
+      ) : null}
     </Animated.View>
   );
 }
@@ -127,6 +130,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: layout.margin,
     paddingTop: PAD_TOP,
     paddingBottom: PAD_BOTTOM,
+  },
+  noCaption: {
+    paddingBottom: 2,
   },
   docking: {
     zIndex: 10,
