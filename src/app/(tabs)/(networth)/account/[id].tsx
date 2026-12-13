@@ -166,7 +166,7 @@ export default function AccountScreen() {
         </Section>
       ) : null}
 
-      <Section header={`History · ${history.length} ${history.length === 1 ? 'entry' : 'entries'}`}>
+      <Section sticky header={`History · ${history.length} ${history.length === 1 ? 'entry' : 'entries'}`}>
         {newestFirst.map((snap, i) => {
           const prev = newestFirst[i + 1];
           const delta = prev ? snap.value - prev.value : null;

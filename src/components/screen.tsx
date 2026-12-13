@@ -14,8 +14,6 @@ import {
 import Animated, { LayoutAnimationConfig, useAnimatedRef, useAnimatedScrollHandler, useSharedValue, type SharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { HeaderHeightContext } from 'expo-router/react-navigation';
-
 import { STORE_SHOTS } from '@/lib/store-shots';
 import { layout, useColors } from '@/theme';
 
@@ -40,8 +38,8 @@ interface ScreenProps {
   /** Open scrolled to the bottom (App Store screenshot builds). */
   atEnd?: boolean;
   /**
-   * The page's big number pins to the top and shrinks as the page scrolls,
-   * with the rest sliding up under it. Not for pages with a native large
+   * The page's header collapses as it scrolls: the chart drifts away, the big
+   * number docks at the top and shrinks, and sticky section headers pin under it. Not for pages with a native large
    * title, which collapses by itself.
    */
   collapse?: boolean;
@@ -74,26 +72,46 @@ export function Screen({ title, large, left, right: rightItems, children, scroll
   const [refreshing, setRefreshing] = useState(false);
   const [locked, setLocked] = useState(false);
   const scrollRef = useAnimatedRef<Animated.ScrollView>();
-  // Content starts under the translucent bar on iOS, so the page rests scrolled to minus the bar's height.
-  const headerHeight = useContext(HeaderHeightContext) ?? 0;
-  const inset = Platform.OS === 'ios' ? headerHeight : 0;
-  const scrollY = useSharedValue(-inset);
-  const onScroll = useAnimatedScrollHandler((e) => {
-    scrollY.value = e.contentOffset.y;
+  // Where the page rests: iOS can start content under the bar (resting scrolled
+  // to minus the bar's height) or below it (resting at 0). Measured rather than
+  // assumed: until the first scroll, the gap between the scroll view's top and
+  // the content's top is that resting inset.
+  const inset = useSharedValue(0);
+  const scrollY = useSharedValue(0);
+  const moved = useSharedValue(false);
+  const onScroll = useAnimatedScrollHandler({
+    onBeginDrag: () => {
+      moved.value = true;
+    },
+    onScroll: (e) => {
+      scrollY.value = e.contentOffset.y;
+    },
   });
-  // Until the first scroll event, keep the resting position in step with the bar's height.
-  const restSet = useRef(-inset);
-  useEffect(() => {
-    if (scrollY.get() === restSet.current) scrollY.set(-inset);
-    restSet.current = -inset;
-  }, [inset, scrollY]);
   const keyboardRoom = useKeyboardRoom(!!form && scroll, scrollRef, scrollY);
   const collapsing = !!collapse && scroll;
   const contentRef = useRef<HostInstance>(null);
+  const heroTop = useSharedValue(-1);
+  const dock = useSharedValue(0);
   const collapseValue = useMemo<Collapse | null>(
-    () => (collapsing ? { offset: scrollY, inset, contentRef } : null),
-    [collapsing, scrollY, inset],
+    () => (collapsing ? { offset: scrollY, inset, contentRef, heroTop, dock } : null),
+    [collapsing, scrollY, inset, heroTop, dock],
   );
+  const measureRest = () => {
+    if (Platform.OS !== 'ios') return;
+    requestAnimationFrame(() => {
+      const view = scrollRef.current;
+      const content = contentRef.current;
+      if (!view || !content || moved.get()) return;
+      view.measureInWindow((_x, viewY) => {
+        content.measureInWindow((_cx, contentY) => {
+          if (moved.get()) return;
+          const rest = Math.max(0, Math.round(contentY - viewY));
+          inset.set(rest);
+          scrollY.set(-rest);
+        });
+      });
+    });
+  };
   const pageScroll = useMemo<PageScroll>(
     () => ({ offset: scrollY, scrollRef: scrollRef as unknown as RefObject<ScrollViewInstance | null> }),
     [scrollY, scrollRef],
@@ -154,7 +172,7 @@ export function Screen({ title, large, left, right: rightItems, children, scroll
             keyboardDismissMode="interactive"
             keyboardShouldPersistTaps="handled"
             refreshControl={onRefresh ? <RefreshControl refreshing={refreshing} onRefresh={refresh} /> : undefined}>
-            <View ref={contentRef} collapsable={false}>
+            <View ref={contentRef} collapsable={false} onLayout={collapsing ? measureRest : undefined}>
               {/* Rows added or removed later slide and fade in place; the first draw just appears. */}
               <LayoutAnimationConfig skipEntering>
                 {inlineTitle ? <LargeTitle title={title ?? ''} left={left} right={right} /> : null}

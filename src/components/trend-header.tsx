@@ -12,7 +12,10 @@ import { useStore } from '@/store';
 import { openPaywall, usePro } from '@/store/pro';
 import { useColors } from '@/theme';
 
+import Animated from 'react-native-reanimated';
+
 import { Change } from './change';
+import { useChartDrift, useCollapse } from './collapse';
 import { Hero } from './hero';
 import { Icon } from './icon';
 import { LineChart } from './line-chart';
@@ -49,6 +52,8 @@ export function TrendHeader({
   const currency = useStore((s) => s.settings.currency);
   const [scrub, setScrub] = useState<number | null>(null);
   const animated = useAnimatedNumber(current);
+  const collapse = useCollapse();
+  const drift = useChartDrift(collapse);
   // Without Pro, dragging reads exact values only on All. Other ranges show a
   // small hint instead, which stays a few seconds after the finger lifts so it can be tapped.
   // The sample shows everything Pro has, so it can be tried before buying.
@@ -82,34 +87,36 @@ export function TrendHeader({
     return { title: scrubLabel(p, today), rows: gated ? [] : [{ value: money(p.value) }] };
   };
 
-  return (
+  const heroEl = (
+    <Hero
+      label={label}
+      value={money(animated)}
+      caption={
+        showHint ? (
+          <Pressable
+            accessibilityRole="button"
+            hitSlop={8}
+            onPress={() => openPaywall('chart-values')}
+            style={({ pressed }) => [styles.hint, pressed && { opacity: 0.5 }]}>
+            <ProBadge />
+            <Text variant="subheadline" color="secondary" numberOfLines={1}>
+              Upgrade to see exact values
+            </Text>
+            <Icon name="chevron.right" size={11} weight="semibold" color={c.tertiary} />
+          </Pressable>
+        ) : hideChange ? null : points.length > 0 ? (
+          <Change
+            delta={overall.delta}
+            ratio={overall.ratio}
+            invert={invert}
+            suffix={periodLabel(series, range, today)}
+          />
+        ) : null
+      }
+    />
+  );
+  const chartEl = (
     <>
-      <Hero
-        label={label}
-        value={money(animated)}
-        caption={
-          showHint ? (
-            <Pressable
-              accessibilityRole="button"
-              hitSlop={8}
-              onPress={() => openPaywall('chart-values')}
-              style={({ pressed }) => [styles.hint, pressed && { opacity: 0.5 }]}>
-              <ProBadge />
-              <Text variant="subheadline" color="secondary" numberOfLines={1}>
-                Upgrade to see exact values
-              </Text>
-              <Icon name="chevron.right" size={11} weight="semibold" color={c.tertiary} />
-            </Pressable>
-          ) : hideChange ? null : points.length > 0 ? (
-            <Change
-              delta={overall.delta}
-              ratio={overall.ratio}
-              invert={invert}
-              suffix={periodLabel(series, range, today)}
-            />
-          ) : null
-        }
-      />
       {points.length > 0 ? (
         <LineChart
           points={points}
@@ -123,6 +130,23 @@ export function TrendHeader({
         />
       ) : null}
       <RangePicker value={range} onChange={(r) => updateSettings({ nwRange: r })} />
+    </>
+  );
+
+  // On a collapsing page the number sits under the chart, centered, and slides
+  // up over it as the page scrolls while the chart drifts away (see collapse.tsx).
+  if (collapse) {
+    return (
+      <>
+        <Animated.View style={drift}>{chartEl}</Animated.View>
+        {heroEl}
+      </>
+    );
+  }
+  return (
+    <>
+      {heroEl}
+      {chartEl}
     </>
   );
 }

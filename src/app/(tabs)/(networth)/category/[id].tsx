@@ -72,7 +72,7 @@ export default function CategoryScreen() {
         ]}
       />
       {open.length > 0 ? (
-        <Section header="Accounts" cards>
+        <Section sticky header="Accounts" cards>
           {sortAccounts(open, sort).map((s) => (
               <AccountRow
                 key={s.account.id}
@@ -84,7 +84,7 @@ export default function CategoryScreen() {
         </Section>
       ) : null}
       {closed.length > 0 ? (
-        <Section header="Closed" cards>
+        <Section sticky header="Closed" cards>
           {closed.map((s) => (
             <AccountRow key={s.account.id} summary={s} onPress={() => open$(s.account.id)} />
           ))}

@@ -1,105 +1,121 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { StyleSheet, type LayoutChangeEvent } from 'react-native';
-import Animated, { Extrapolation, interpolate, useAnimatedStyle, useDerivedValue, useSharedValue } from 'react-native-reanimated';
+import Animated, { Extrapolation, interpolate, useAnimatedReaction, useAnimatedStyle, useDerivedValue, useSharedValue } from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
 
 import { layout, useColors } from '@/theme';
 
 import { useCollapse } from './collapse';
 import { Text } from './text';
 
-/** How small the number gets once collapsed (34 pt becomes about 22). */
-const SMALL = 0.64;
+/** How small the number gets once docked (34 pt becomes about 21). */
+const SMALL = 0.62;
 const PAD_TOP = 2;
 const PAD_BOTTOM = 10;
-/** Room under the small number when collapsed. */
-const COMPACT_BOTTOM = 8;
+/** Room under the small number when docked. */
+const DOCK_BOTTOM = 6;
+/** How far before docking the number starts to shrink. */
+const EARLY = 60;
 
 /**
- * The big number at the top of a screen with a caption underneath. On a
- * screen that collapses, it pins to the top once it gets there and shrinks
- * into a slim bar as you keep scrolling, while the chart and rows slide up
- * underneath it, the way a banking app's balance header does.
+ * The big number with a caption underneath. On a page that collapses it's
+ * centered under the chart, and as the page scrolls it slides up over the
+ * chart, docks at the top and shrinks into a slim bar (like Alex's reference
+ * app); scrolling back down lets it go again.
  */
 export function Hero({ label, value, caption }: { label?: string; value: string; caption?: ReactNode }) {
   const c = useColors();
   const collapse = useCollapse();
-  // Where the hero sits in the page, its full height, and the label's and number's heights.
-  const top = useSharedValue(-1);
   const full = useSharedValue(0);
-  const labelH = useSharedValue(0);
-  const valueH = useSharedValue(0);
+  const textH = useSharedValue(0);
 
-  // The hero is a direct child of the page's content, so its layout y is its place in the page.
-  // (Layout ignores the pinning transform, so this stays right while pinned.)
+  // The hero is a direct child of the page's content, so its layout y is its
+  // place in the page (layout ignores the docking transform).
   const measure = (e: LayoutChangeEvent) => {
     full.set(e.nativeEvent.layout.height);
-    top.set(e.nativeEvent.layout.y);
+    collapse?.heroTop.set(e.nativeEvent.layout.y);
+  };
+  const measureText = (e: LayoutChangeEvent) => {
+    textH.set(e.nativeEvent.layout.height);
+    collapse?.dock.set(PAD_TOP + e.nativeEvent.layout.height * SMALL + DOCK_BOTTOM);
   };
 
-  // 0 = full size, 1 = collapsed. The hero shrinks by exactly as much as the
-  // page scrolls, so whatever is under it stays touching its bottom edge.
-  // (One derived value that reads every input directly, so it reruns on each scroll.)
+  // docked: how far it has been held back to stay at the top. p: 0 = full size, 1 = slim bar.
+  // It shrinks by exactly as much as the page scrolls, so what's under it stays touching its edge.
   const offset = collapse?.offset;
-  const inset = collapse?.inset ?? 0;
+  const inset = collapse?.inset;
+  const heroTop = collapse?.heroTop;
   const state = useDerivedValue(() => {
-    const compact = PAD_TOP + valueH.value * SMALL + COMPACT_BOTTOM;
-    if (!offset || top.value < 0) return { pinned: 0, p: 0, compact: full.value, full: full.value };
-    const scrolled = offset.value + inset - top.value;
+    const compact = PAD_TOP + textH.value * SMALL + DOCK_BOTTOM;
+    if (!offset || !heroTop || heroTop.value < 0) return { docked: 0, p: 0, compact, full: full.value, on: false };
+    const scrolled = offset.value + (inset?.value ?? 0) - heroTop.value;
     const room = Math.max(1, full.value - compact);
     return {
-      pinned: Math.max(0, scrolled),
-      p: interpolate(scrolled, [0, room], [0, 1], Extrapolation.CLAMP),
+      docked: Math.max(0, scrolled),
+      // Starts shrinking a little before it docks, like the reference app, so it arrives already slimming.
+      p: interpolate(scrolled, [-EARLY, room], [0, 1], Extrapolation.CLAMP),
       compact,
       full: full.value,
+      on: scrolled > 0,
     };
   });
 
-  const pin = useAnimatedStyle(() => ({ transform: [{ translateY: state.value.pinned }] }));
+  // Once docked, the faded caption mustn't catch taps meant for the sticky header under it.
+  const [docked, setDocked] = useState(false);
+  useAnimatedReaction(
+    () => state.value.p > 0.3,
+    (now, before) => {
+      if (now !== before) scheduleOnRN(setDocked, now);
+    },
+  );
+
+  const dockStyle = useAnimatedStyle(() => ({ transform: [{ translateY: state.value.docked }] }));
+  // Behind the docked bar, reaching up under the top buttons, so rows scroll out of sight beneath it.
   const backdrop = useAnimatedStyle(() => {
-    const { p, compact, full: h } = state.value;
-    return { height: h - (h - compact) * p };
+    const { p, compact, full: h, on } = state.value;
+    const up = inset?.value ?? 0;
+    return { opacity: on ? 1 : 0, top: -up, height: up + h - (h - compact) * p };
   });
-  const edge = useAnimatedStyle(() => ({ opacity: state.value.p >= 1 ? 1 : 0 }));
-  const labelStyle = useAnimatedStyle(() => ({
-    opacity: interpolate(state.value.p, [0, 0.5], [1, 0], Extrapolation.CLAMP),
-  }));
-  const valueStyle = useAnimatedStyle(() => {
-    const { p } = state.value;
-    return {
-      transform: [{ translateY: -labelH.value * p }, { scale: 1 - (1 - SMALL) * p }],
-    };
-  });
+  const textStyle = useAnimatedStyle(() => ({ transform: [{ scale: 1 - (1 - SMALL) * state.value.p }] }));
   const captionStyle = useAnimatedStyle(() => ({
     opacity: interpolate(state.value.p, [0, 0.35], [1, 0], Extrapolation.CLAMP),
   }));
 
-  const on = !!collapse;
-  return (
-    <Animated.View
-      onLayout={on ? measure : undefined}
-      pointerEvents="box-none"
-      style={[styles.hero, on && styles.raised, on && pin]}>
-      {on ? (
-        // Covers what scrolls up beneath the pinned number; a hairline shows once it's fully collapsed.
-        <Animated.View style={[styles.backdrop, { backgroundColor: c.background }, backdrop]}>
-          <Animated.View style={[styles.edge, { backgroundColor: c.separator }, edge]} />
-        </Animated.View>
-      ) : null}
-      {label ? (
-        <Animated.View style={on ? labelStyle : null} onLayout={on ? (e) => labelH.set(e.nativeEvent.layout.height) : undefined}>
+  if (!collapse) {
+    return (
+      <Animated.View style={styles.hero}>
+        {label ? (
           <Text variant="subheadline" color="secondary" weight="500">
             {label}
           </Text>
-        </Animated.View>
-      ) : null}
-      <Animated.View
-        style={[styles.valueBox, on && valueStyle]}
-        onLayout={on ? (e) => valueH.set(e.nativeEvent.layout.height) : undefined}>
+        ) : null}
         <Text variant="largeTitle" rounded tabular style={styles.value} numberOfLines={1} adjustsFontSizeToFit>
           {value}
         </Text>
+        <Animated.View style={styles.caption}>{caption}</Animated.View>
       </Animated.View>
-      <Animated.View style={[styles.caption, on && captionStyle]}>{caption}</Animated.View>
+    );
+  }
+
+  return (
+    <Animated.View onLayout={measure} pointerEvents="box-none" style={[styles.hero, styles.docking, dockStyle]}>
+      <Animated.View
+        pointerEvents="none"
+        style={[styles.backdrop, { backgroundColor: c.background }, backdrop]}
+      />
+      <Animated.View pointerEvents="none" style={[styles.text, textStyle]} onLayout={measureText}>
+        {label ? (
+          <Text variant="subheadline" color="secondary" weight="500" align="center" numberOfLines={1}>
+            {label}
+          </Text>
+        ) : null}
+        <Text variant="largeTitle" rounded tabular align="center" style={styles.value} numberOfLines={1} adjustsFontSizeToFit>
+          {value}
+        </Text>
+      </Animated.View>
+      <Animated.View pointerEvents={docked ? 'none' : 'box-none'} style={[styles.caption, styles.centered, captionStyle]}>
+        {caption}
+      </Animated.View>
     </Animated.View>
   );
 }
@@ -110,24 +126,19 @@ const styles = StyleSheet.create({
     paddingTop: PAD_TOP,
     paddingBottom: PAD_BOTTOM,
   },
-  raised: {
+  docking: {
     zIndex: 10,
+    alignItems: 'center',
   },
   backdrop: {
     position: 'absolute',
     left: 0,
     right: 0,
-    top: 0,
   },
-  edge: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 0,
-    height: StyleSheet.hairlineWidth,
-  },
-  valueBox: {
-    transformOrigin: 'left top',
+  text: {
+    alignSelf: 'stretch',
+    alignItems: 'center',
+    transformOrigin: 'center top',
   },
   value: {
     fontSize: 34,
@@ -136,5 +147,8 @@ const styles = StyleSheet.create({
   },
   caption: {
     minHeight: 19,
+  },
+  centered: {
+    alignItems: 'center',
   },
 });
