@@ -1544,8 +1544,7 @@ function CreepCard({ all }: { all: CreepMonth[] }) {
 /**
  * One category at a time, month by month for a year, like Screen Time's
  * daily bars: eating out at $150 in January and $500 by October shows at a
- * glance. Pills pick the category and the year; every month it has is a tap
- * away.
+ * glance. Pills pick the category; swipe the chart for other years.
  */
 function CategoryCard({ categories }: { categories: SpendCategory[] }) {
   const lock = useLock();
@@ -1589,11 +1588,6 @@ function CategoryCard({ categories }: { categories: SpendCategory[] }) {
     setPickedYear(y);
     setAt(null);
   };
-  const open = () =>
-    router.push({
-      pathname: "/insights/category",
-      params: { id: category.id },
-    });
   const verb = category.group === "income" ? "Earned" : "Spent";
   const selected = at != null ? months[at] : null;
   // One scale for every year, so the bars read as one long chart as the years slide by.
@@ -1657,9 +1651,6 @@ function CategoryCard({ categories }: { categories: SpendCategory[] }) {
         }}
         axis={<BarAxis scale={scale} height={130} formatTick={formatTick} average={average} />}
       />
-      <View style={[styles.goalRow, styles.more]}>
-        <GoalLink title="See Every Month" onPress={open} />
-      </View>
     </InsightCard>
   );
 }
