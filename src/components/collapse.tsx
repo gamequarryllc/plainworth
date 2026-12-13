@@ -57,9 +57,13 @@ export function useChartDrift(collapse: Collapse | null) {
  * Wraps the chart above a collapsing page's big number (Net Worth, Spending,
  * accounts, categories), so every page fades it the same way.
  */
+/** Space between the top buttons and the chart on a collapsing page. */
+const CHART_TOP = 14;
+
 export function CollapseChart({ children }: { children: ReactNode }) {
   const collapse = useCollapse();
   const fade = useChartDrift(collapse);
   if (!collapse) return <>{children}</>;
-  return <Animated.View style={fade}>{children}</Animated.View>;
+  // A little room under the top buttons before the chart starts.
+  return <Animated.View style={[{ paddingTop: CHART_TOP }, fade]}>{children}</Animated.View>;
 }
