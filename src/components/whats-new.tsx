@@ -4,8 +4,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useMoney } from '@/hooks/use-money';
 import { haptics } from '@/lib/haptics';
-import type { WhatsNewItem, WhatsNewPicture, WhatsNewRelease } from '@/lib/whats-new';
-import { usePro } from '@/store/pro';
+import { itemsFor, type WhatsNewItem, type WhatsNewPicture, type WhatsNewRelease } from '@/lib/whats-new';
+import { openPaywall, usePro } from '@/store/pro';
 import { closeWhatsNew, useWhatsNew } from '@/store/whats-new';
 import { layout, useColors } from '@/theme';
 
@@ -26,10 +26,13 @@ export function WhatsNewSheet({
   release,
   onDone,
   start = 0,
+  free,
 }: {
   release: WhatsNewRelease;
   onDone: () => void;
   start?: number;
+  /** Screenshot builds: draw it as a free user sees it. */
+  free?: boolean;
 }) {
   const c = useColors();
   const insets = useSafeAreaInsets();
@@ -37,7 +40,9 @@ export function WhatsNewSheet({
   const pager = useRef<ScrollViewInstance>(null);
   const [page, setPage] = useState(start);
   const [height, setHeight] = useState(0);
-  const count = release.items.length;
+  const pro = usePro() && !free;
+  const items = itemsFor(release, pro);
+  const count = items.length;
   const last = page >= count - 1;
 
   const next = () => {
@@ -69,15 +74,15 @@ export function WhatsNewSheet({
             contentOffset={{ x: start * width, y: 0 }}
             showsHorizontalScrollIndicator={false}
             onMomentumScrollEnd={(e) => setPage(Math.round(e.nativeEvent.contentOffset.x / width))}>
-            {release.items.map((item) => (
-              <ItemPage key={item.title} item={item} width={width} height={height} />
+            {items.map((item) => (
+              <ItemPage key={item.title} item={item} pro={pro} width={width} height={height} />
             ))}
           </ScrollView>
         ) : null}
       </View>
       {count > 1 ? (
         <View style={styles.dots}>
-          {release.items.map((item, i) => (
+          {items.map((item, i) => (
             <View key={item.title} style={[styles.dot, { backgroundColor: i === page ? c.text : c.tertiary }]} />
           ))}
         </View>
@@ -87,9 +92,8 @@ export function WhatsNewSheet({
   );
 }
 
-function ItemPage({ item, width, height }: { item: WhatsNewItem; width: number; height: number }) {
+function ItemPage({ item, pro, width, height }: { item: WhatsNewItem; pro: boolean; width: number; height: number }) {
   const c = useColors();
-  const pro = usePro();
   const isNew = item.kind === 'new';
   return (
     <View style={{ width, height }} accessible={false}>
@@ -120,6 +124,9 @@ function ItemPage({ item, width, height }: { item: WhatsNewItem; width: number; 
           Example numbers
         </Text>
       </View>
+      {item.pro && !pro ? (
+        <Button title="See It in Pro" kind="tinted" onPress={() => openPaywall('insights')} style={styles.proButton} />
+      ) : null}
     </View>
   );
 }
@@ -193,6 +200,7 @@ const styles = StyleSheet.create({
   tag: { borderRadius: 6, paddingHorizontal: 7, paddingVertical: 2 },
   tagText: { letterSpacing: 0.5 },
   pictureArea: { flex: 1, justifyContent: 'center', paddingVertical: 12 },
+  proButton: { height: 44, borderRadius: 22, marginHorizontal: layout.margin + 40, marginBottom: 4 },
   dots: { flexDirection: 'row', justifyContent: 'center', gap: 8, marginVertical: 12 },
   dot: { width: 7, height: 7, borderRadius: 3.5 },
   button: { height: 52, borderRadius: 26, marginHorizontal: layout.margin },

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { compareVersions, latestRelease, releaseToShow, RELEASES, type WhatsNewRelease } from '../whats-new';
+import { compareVersions, itemsFor, latestRelease, releaseToShow, RELEASES, type WhatsNewRelease } from '../whats-new';
 
 const notes = (version: string): WhatsNewRelease => ({ version, items: [{ kind: 'new', where: '', title: version, text: '', picture: 'milestones' }] });
 const releases = [notes('1.3.0'), notes('1.2.4')];
@@ -45,4 +45,17 @@ test('the real notes stay short', () => {
     for (const item of r.items) assert.ok(item.text.length <= 110, `${item.title} is too long`);
   }
   assert.equal(latestRelease()?.version, RELEASES[0].version);
+});
+
+test('free users see the free changes first, Pro users see them as written', () => {
+  const r: WhatsNewRelease = {
+    version: '9.0.0',
+    items: [
+      { kind: 'new', where: '', title: 'A', text: '', picture: 'milestones', pro: true },
+      { kind: 'new', where: '', title: 'B', text: '', picture: 'movers' },
+      { kind: 'new', where: '', title: 'C', text: '', picture: 'debt-free', pro: true },
+    ],
+  };
+  assert.deepEqual(itemsFor(r, true).map((i) => i.title), ['A', 'B', 'C']);
+  assert.deepEqual(itemsFor(r, false).map((i) => i.title), ['B', 'A', 'C']);
 });

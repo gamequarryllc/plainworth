@@ -115,6 +115,16 @@ export function releaseToShow(
   );
 }
 
+/**
+ * The pages in the order this person sees them. With Pro, as written. Without,
+ * the free changes come first, then the Pro ones (tagged PRO, each with a way
+ * to see it in Pro), so the update leads with what they got.
+ */
+export function itemsFor(release: WhatsNewRelease, pro: boolean): WhatsNewItem[] {
+  if (pro) return release.items;
+  return [...release.items.filter((i) => !i.pro), ...release.items.filter((i) => i.pro)];
+}
+
 /** The newest release notes, for the TestFlight row that shows them again. */
 export function latestRelease(releases = RELEASES): WhatsNewRelease | null {
   return [...releases].sort((a, b) => compareVersions(b.version, a.version))[0] ?? null;
