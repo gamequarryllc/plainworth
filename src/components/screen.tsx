@@ -11,7 +11,7 @@ import {
   type HostInstance,
   type ScrollViewInstance,
 } from 'react-native';
-import Animated, { LayoutAnimationConfig, useAnimatedRef, useAnimatedScrollHandler, useSharedValue, type SharedValue } from 'react-native-reanimated';
+import Animated, { LayoutAnimationConfig, useAnimatedRef, useAnimatedStyle, useAnimatedScrollHandler, useSharedValue, type SharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { STORE_SHOTS } from '@/lib/store-shots';
@@ -172,7 +172,7 @@ export function Screen({ title, large, left, right: rightItems, children, scroll
             keyboardDismissMode="interactive"
             keyboardShouldPersistTaps="handled"
             refreshControl={onRefresh ? <RefreshControl refreshing={refreshing} onRefresh={refresh} /> : undefined}>
-            <View ref={contentRef} collapsable={false} onLayout={collapsing ? measureRest : undefined}>
+            <View ref={contentRef} collapsable={false} onLayout={measureRest}>
               {/* Rows added or removed later slide and fade in place; the first draw just appears. */}
               <LayoutAnimationConfig skipEntering>
                 {inlineTitle ? <LargeTitle title={title ?? ''} left={left} right={right} /> : null}
@@ -182,6 +182,7 @@ export function Screen({ title, large, left, right: rightItems, children, scroll
             </View>
             {keyboardRoom > 0 ? <View style={{ height: keyboardRoom }} /> : null}
           </Animated.ScrollView>
+          <TopCover inset={inset} collapsedLarge={!!large && !!title} />
           </PageScrollContext.Provider>
           </CollapseContext.Provider>
         </ScrollLock.Provider>
@@ -260,6 +261,12 @@ function LargeTitle({ title, left, right }: { title: string; left?: HeaderItem[]
 }
 
 const styles = StyleSheet.create({
+  topCover: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+  },
   content: {
     paddingBottom: isWeb ? 110 : 40,
   },
@@ -277,3 +284,22 @@ const styles = StyleSheet.create({
     marginBottom: 6,
   },
 });
+
+/**
+ * The strip under the top bar, in the page's color, so the bar looks solid and
+ * nothing scrolling beneath it shows through (iOS lays the page under the bar).
+ * On a tab with a large title it's the bar's height once the title has
+ * collapsed into it; elsewhere it's the measured resting inset.
+ */
+function TopCover({ inset, collapsedLarge }: { inset: SharedValue<number>; collapsedLarge: boolean }) {
+  const c = useColors();
+  const safeTop = useSafeAreaInsets().top;
+  const style = useAnimatedStyle(() => ({
+    height: collapsedLarge ? safeTop + NAV_BAR : inset.value,
+  }));
+  if (Platform.OS !== 'ios') return null;
+  return <Animated.View pointerEvents="none" style={[styles.topCover, { backgroundColor: c.background }, style]} />;
+}
+
+/** An iPhone navigation bar's height with a regular (not large) title. */
+const NAV_BAR = 44;

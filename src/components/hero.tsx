@@ -16,6 +16,8 @@ const PAD_BOTTOM = 10;
 const DOCK_BOTTOM = 6;
 /** How far before docking the number starts to shrink. */
 const EARLY = 60;
+/** How far above the number its backdrop reaches, to cover what passes under the top bar. */
+const BACKDROP_REACH = 160;
 
 /**
  * The big number with a caption underneath. On a page that collapses it's
@@ -73,8 +75,8 @@ export function Hero({ label, value, caption }: { label?: string; value: string;
   // Behind the docked bar, reaching up under the top buttons, so rows scroll out of sight beneath it.
   const backdrop = useAnimatedStyle(() => {
     const { p, compact, full: h, on } = state.value;
-    const up = inset?.value ?? 0;
-    return { opacity: on ? 1 : 0, top: -up, height: up + h - (h - compact) * p };
+    // Transform only (no height changes), so it never costs a layout pass while scrolling.
+    return { opacity: on ? 1 : 0, transform: [{ translateY: -(h - compact) * p }] };
   });
   const textStyle = useAnimatedStyle(() => ({ transform: [{ scale: 1 - (1 - SMALL) * state.value.p }] }));
   const captionStyle = useAnimatedStyle(() => ({
@@ -130,10 +132,13 @@ const styles = StyleSheet.create({
     zIndex: 10,
     alignItems: 'center',
   },
+  // Tall enough to reach up under the top bar; it slides up as the bar slims.
   backdrop: {
     position: 'absolute',
     left: 0,
     right: 0,
+    bottom: 0,
+    top: -BACKDROP_REACH,
   },
   text: {
     alignSelf: 'stretch',

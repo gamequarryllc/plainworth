@@ -83,6 +83,16 @@ export function YearPager({
   const page = axis ? width - AXIS_WIDTH : width + bleed * 2;
   const index = Math.max(0, pages.indexOf(value));
 
+  // Only the year on screen and the ones beside it are drawn, so a swipe stays smooth.
+  // (The React Compiler keeps these as they are while the year badge comes and goes.)
+  const drawn = pages.map((y, i) =>
+    Math.abs(i - index) <= 1 ? (
+      <InPager.Provider key={y} value>
+        {render(y)}
+      </InPager.Provider>
+    ) : null,
+  );
+
   // Back on the right page when the years change under it (a new year of data) or it's laid out again.
   useEffect(() => {
     if (!page || dragging.current) return;
@@ -134,11 +144,13 @@ export function YearPager({
       haptics.selection();
       setSliding(year);
     }
-    onChange(year);
   };
+  // The card catches up once the swipe comes to rest. Changing it mid-swipe re-drew the
+  // whole card (and the pages beside it) while sliding, which made swipes stutter.
   const settle = () => {
     dragging.current = false;
     show(false);
+    if (shown.current !== value) onChange(shown.current);
   };
 
   const row = (
@@ -199,8 +211,7 @@ export function YearPager({
                   key={y}
                   style={{ width: page, paddingHorizontal: edge }}
                   accessibilityElementsHidden={y !== value}>
-                  {/* Only the year on screen and the ones beside it are drawn, so a swipe stays smooth. */}
-                  {Math.abs(i - index) <= 1 ? <InPager.Provider value>{render(y)}</InPager.Provider> : null}
+                  {drawn[i] ?? null}
                 </View>
               ))}
             </ScrollView>
