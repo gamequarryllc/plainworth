@@ -1,7 +1,6 @@
 import { create } from 'zustand';
 
-import { appBuild, appVersion } from '@/lib/app-version';
-import { isTestStore } from '@/lib/purchases';
+import { appVersion } from '@/lib/app-version';
 import { storage } from '@/lib/storage';
 import { STORE_SHOTS } from '@/lib/store-shots';
 import { latestRelease, releaseToShow, type WhatsNewRelease } from '@/lib/whats-new';
@@ -15,8 +14,6 @@ import { getSections } from './sections';
  * never part of a backup or a sync (each phone is updated on its own).
  */
 const KEY = 'plainworth.lastVersion';
-/** The build number that went with it. Only TestFlight looks at it (see below). */
-const BUILD_KEY = 'plainworth.lastBuild';
 /** Written on the very first launch (see review-prompt). Missing means this is it, or an install from before 1.2. */
 const LAUNCHED = 'plainworth.launched';
 
@@ -32,38 +29,22 @@ export function checkWhatsNew() {
   if (STORE_SHOTS) return;
   const current = appVersion();
   if (!current) return;
-  const build = appBuild() ?? '';
   let lastSeen: string | null;
-  let lastBuild: string | null;
   let launchedBefore: boolean;
   try {
     lastSeen = storage.read(KEY);
-    lastBuild = storage.read(BUILD_KEY);
     launchedBefore = storage.read(LAUNCHED) != null;
   } catch {
     return;
   }
-  if (lastSeen === current && lastBuild === build) return;
+  if (lastSeen === current) return;
   storage.write(KEY, current).catch(() => {});
-  storage.write(BUILD_KEY, build).catch(() => {});
 
   const data = currentData();
   const hasData = data.accounts.length > 0 || Object.values(data.spend).some((m) => Object.keys(m).length > 0);
   const freshInstall = (!launchedBefore && !hasData) || !getSections().asked;
   const release = releaseToShow(current, lastSeen, { freshInstall });
-  if (release) {
-    useWhatsNew.setState({ release });
-    return;
-  }
-  // TestFlight only: a new build of the same version shows this version's
-  // notes once too, so each test build can check what an App Store update
-  // will show. App Store copies only ever look at the version.
-  if (freshInstall || lastSeen !== current || lastBuild === build) return;
-  const notes = releaseToShow(current, null, { freshInstall: false });
-  if (!notes || notes.version !== current) return;
-  isTestStore().then((testStore) => {
-    if (testStore) useWhatsNew.setState({ release: notes });
-  });
+  if (release) useWhatsNew.setState({ release });
 }
 
 /** Shows the newest notes again (TestFlight). */
