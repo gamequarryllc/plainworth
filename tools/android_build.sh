@@ -78,7 +78,9 @@ else
 fi
 
 # The runner has 16 GB; React Native's release build wants more than Gradle's default.
+# (prebuild leaves the file without a final newline, hence the first echo)
 {
+  echo
   echo "org.gradle.jvmargs=-Xmx6g -XX:MaxMetaspaceSize=1g"
   echo "reactNativeArchitectures=$archs"
 } >> "$app/android/gradle.properties"
