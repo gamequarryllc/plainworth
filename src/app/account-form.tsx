@@ -1,12 +1,11 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
-import { StyleSheet, Switch, TextInput, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Keyboard, StyleSheet, Switch, TextInput, View } from 'react-native';
 
 import { DateField } from '@/components/date-field';
 import { Icon } from '@/components/icon';
 import { Row, Section } from '@/components/list';
 import { Screen } from '@/components/screen';
-import { SwipeGroup, SwipeRow } from '@/components/swipe-row';
 import { Text } from '@/components/text';
 import { useMoney } from '@/hooks/use-money';
 import { useToday } from '@/hooks/use-today';
@@ -14,8 +13,9 @@ import { confirm, notify } from '@/lib/dialogs';
 import { haptics } from '@/lib/haptics';
 import { guessMetal, liveCurrencySupported, METALS, metalName } from '@/lib/metals';
 import { centsToInput, formatTyping, parseAmount, parseNumber } from '@/lib/money';
-import type { CategoryKind, Metal } from '@/lib/types';
+import type { Metal } from '@/lib/types';
 import { useStore } from '@/store';
+import { useCategoryPick } from '@/store/category-pick';
 import { offerReminder } from '@/store/reminder-offer';
 import { loadSpotPrice, useSpotPrice } from '@/store/spot';
 import { type, useColors } from '@/theme';
@@ -25,8 +25,6 @@ function isMetalsCategory(category: { id: string; name: string } | undefined): b
   if (!category) return false;
   return category.id === 'metals' || /\b(metals?|gold|silver|platinum|palladium|bullion)\b/i.test(category.name);
 }
-
-const KIND_TITLES: Record<CategoryKind, string> = { asset: 'Assets', liability: 'Liabilities' };
 
 /** Add a new account (?categoryId= to preselect) or edit one (?id=). */
 export default function AccountFormScreen() {
@@ -46,20 +44,16 @@ export default function AccountFormScreen() {
   const [categoryId, setCategoryId] = useState(
     existing?.categoryId ?? params.categoryId ?? sorted.find((x) => x.kind === 'asset')?.id ?? sorted[0]?.id,
   );
-  const [pickCategory, setPickCategory] = useState(isNew && !params.categoryId);
-  const [swipes] = useState(() => new SwipeGroup());
-  // A category made from the list below is picked as soon as it's saved.
-  const [madeFrom, setMadeFrom] = useState<string[] | null>(null);
-  const newCategory = (kind: CategoryKind) => {
-    setMadeFrom(categories.map((x) => x.id));
-    router.push({ pathname: '/category-form', params: { kind } });
-  };
-  const made = madeFrom ? categories.find((x) => !madeFrom.includes(x.id)) : undefined;
-  if (made) {
-    setMadeFrom(null);
-    setCategoryId(made.id);
-    setPickCategory(false);
-  }
+  // The Category sheet hands its pick back here.
+  useEffect(
+    () =>
+      useCategoryPick.subscribe(({ picked }) => {
+        if (picked == null) return;
+        setCategoryId(picked);
+        useCategoryPick.setState({ picked: null });
+      }),
+    [],
+  );
   // The picked category was deleted from the list: fall back to the first one.
   if (categoryId && !categories.some((x) => x.id === categoryId)) {
     setCategoryId(sorted.find((x) => x.kind === 'asset')?.id ?? sorted[0]?.id);
@@ -206,9 +200,10 @@ export default function AccountFormScreen() {
         <Row
           title="Category"
           value={category?.name ?? 'Choose'}
-          chevron={false}
-          accessory={<Icon name="chevron.up.chevron.down" size={14} color={c.tertiary} />}
-          onPress={() => setPickCategory((v) => !v)}
+          onPress={() => {
+            Keyboard.dismiss();
+            router.push({ pathname: '/category-picker', params: categoryId ? { selected: categoryId } : {} });
+          }}
         />
       </Section>
 
@@ -266,50 +261,6 @@ export default function AccountFormScreen() {
           ) : null}
         </Section>
       ) : null}
-
-      {pickCategory
-        ? (['asset', 'liability'] as const).map((kind) => (
-            <Section
-              key={kind}
-              header={KIND_TITLES[kind]}
-              footer={kind === 'liability' ? 'Swipe a category to rename or delete it.' : undefined}>
-              {sorted
-                .filter((x) => x.kind === kind)
-                .map((x) => (
-                  <SwipeRow
-                    key={x.id}
-                    group={swipes}
-                    actions={[
-                      {
-                        label: 'Edit',
-                        color: '#8E8E93',
-                        onPress: (close) => {
-                          close();
-                          router.push({ pathname: '/category-form', params: { id: x.id } });
-                        },
-                      },
-                    ]}>
-                    <Row
-                      title={x.name}
-                      chevron={false}
-                      accessory={x.id === categoryId ? <Icon name="checkmark" size={17} weight="semibold" color={c.tint} /> : null}
-                      onPress={() => {
-                        haptics.selection();
-                        setCategoryId(x.id);
-                        setPickCategory(false);
-                      }}
-                    />
-                  </SwipeRow>
-                ))}
-              <Row
-                title={`New ${kind === 'asset' ? 'Asset' : 'Liability'} Category`}
-                titleColor="tint"
-                chevron={false}
-                onPress={() => newCategory(kind)}
-              />
-            </Section>
-          ))
-        : null}
 
       {!isAsset ? (
         <Section footer="Used to suggest which debt to pay off first, and to estimate what it costs you in interest. Leave it at 0% if there’s none.">

@@ -98,6 +98,7 @@ export default function RootLayout() {
           <Stack.Screen name="update" options={modal} />
           <Stack.Screen name="update-all" options={modal} />
           <Stack.Screen name="entry" options={modal} />
+          <Stack.Screen name="category-picker" options={modal} />
           <Stack.Screen name="category-form" options={modal} />
           <Stack.Screen name="spend-category-form" options={modal} />
           <Stack.Screen name="settings" options={{ ...modal, headerShown: false }} />
