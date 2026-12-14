@@ -10,7 +10,7 @@ import { Text } from '@/components/text';
 import { notify } from '@/lib/dialogs';
 import { haptics } from '@/lib/haptics';
 import { LIFETIME_PRICE, PRO_FEATURES, type ProFeature } from '@/lib/pro';
-import { ACCOUNT, DEVICE, FAKE_PRO_ALLOWED, STORE } from '@/lib/platform';
+import { ACCOUNT, DEVICE, FAKE_PRO_ALLOWED, STORE, TEST_BUILD } from '@/lib/platform';
 import { purchasesAvailable } from '@/lib/purchases';
 import { buyPro, loadOffer, restorePurchases, setTestPro, useProStore } from '@/store/pro';
 import { layout, useColors } from '@/theme';
@@ -127,7 +127,7 @@ export default function ProScreen() {
         <Section
           footer={
             source === 'test'
-              ? 'Turned on for testing. Nothing was bought. Switch it off in Settings › Developer.'
+              ? `Turned on for testing. Nothing was bought. Switch it off in Settings › ${TEST_BUILD ? 'Test Build' : 'Developer'}.`
               : `Thank you for supporting Plainworth. Pro stays with your ${ACCOUNT}, including everything added to Pro later.`
           }>
           <Row
