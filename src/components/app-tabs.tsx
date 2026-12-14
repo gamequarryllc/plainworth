@@ -12,7 +12,7 @@ import { Icon } from './icon';
 const BAR_HEIGHT = 56;
 
 /**
- * A solid bar docked flat along the bottom edge (Alex, Dec 13, copying his
+ * A solid bar docked flat along the bottom edge (owner, Dec 13, copying his
  * reference app): opaque gray, full width, icon over label, the selected tab
  * tinted blue. Pages end above it, so nothing ever shows through.
  *

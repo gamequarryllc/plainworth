@@ -22,7 +22,7 @@ const BACKDROP_REACH = 160;
 /**
  * The big number with a caption underneath. On a page that collapses it's
  * centered under the chart, and as the page scrolls it slides up over the
- * chart, docks at the top and shrinks into a slim bar (like Alex's reference
+ * chart, docks at the top and shrinks into a slim bar (like the owner's reference
  * app); scrolling back down lets it go again.
  */
 export function Hero({ label, value, caption }: { label?: string; value: string; caption?: ReactNode }) {
@@ -31,7 +31,7 @@ export function Hero({ label, value, caption }: { label?: string; value: string;
   const full = useSharedValue(0);
   const textH = useSharedValue(0);
   // The small label over the number fades as it docks, so the slim bar holds just the
-  // number on every page (Alex, Dec 14: Spending's bar showed "Spent in 2026", Net Worth's didn't).
+  // number on every page (owner, Dec 14: Spending's bar showed "Spent in 2026", Net Worth's didn't).
   const labelH = useSharedValue(0);
 
   // The hero is a direct child of the page's content, so its layout y is its

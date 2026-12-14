@@ -12,6 +12,7 @@ import { layout, useColors } from '@/theme';
 import { Button } from './button';
 import { Row, Section } from './list';
 import { ProBadge } from './pro-badge';
+import { WhereItWentCard } from './spending-cards';
 import { BiggestMoversCard, DebtFreeCard, MilestonesCard, MonthlyChangeCard, type Lock } from './progress-cards';
 import { SampleData } from './sample';
 import { Text } from './text';
@@ -126,7 +127,9 @@ function ItemPage({ item, pro, width, height }: { item: WhatsNewItem; pro: boole
         pointerEvents="none"
         onLayout={(e) => setRoom(e.nativeEvent.layout.height - PICTURE_PAD * 2)}>
         <View style={{ transform: [{ scale }] }} onLayout={(e) => setTall(e.nativeEvent.layout.height)}>
-          <SampleData>
+          {/* Debt-Free reads the three-year sample: the ten-year one buys a house partway
+              through, so its debts jump up before they head down. */}
+          <SampleData recent={item.picture === 'debt-free'}>
             <Picture which={item.picture} />
           </SampleData>
           <Text variant="caption" color="tertiary" align="center" style={{ marginTop: 6 }}>
@@ -154,6 +157,8 @@ function Picture({ which }: { which: WhatsNewPicture }) {
       return <DebtFreeCard lock={lock} />;
     case 'movers':
       return <BiggestMoversCard lock={lock} />;
+    case 'where-it-went':
+      return <WhereItWentCard lock={lock} />;
     case 'show-switches':
       return (
         <View>

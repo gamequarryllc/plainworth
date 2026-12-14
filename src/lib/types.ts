@@ -153,7 +153,7 @@ export type ChangeView = 'bars' | 'climb' | 'list';
 
 export interface Settings {
   currency: string;
-  /** Optional, for "Alex’s Net Worth" and shared images. Empty means none was given or it was cleared. */
+  /** Optional, for "Sam’s Net Worth" and shared images. Empty means none was given or it was cleared. */
   name?: string;
   hideAmounts: boolean;
   requireUnlock: boolean;

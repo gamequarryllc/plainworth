@@ -6,7 +6,7 @@
  */
 
 /** The picture drawn above an item: the real card or setting, filled with the sample. */
-export type WhatsNewPicture = 'monthly-change' | 'milestones' | 'debt-free' | 'movers' | 'show-switches';
+export type WhatsNewPicture = 'monthly-change' | 'milestones' | 'debt-free' | 'movers' | 'where-it-went' | 'show-switches';
 
 export interface WhatsNewItem {
   /** New: wasn't there before. Changed: works differently now. */
@@ -66,6 +66,13 @@ export const RELEASES: WhatsNewRelease[] = [
         text: 'The accounts that grew or dropped the most this year, each with its own chart.',
         picture: 'movers',
         pro: true,
+      },
+      {
+        kind: 'changed',
+        where: 'Insights › Spending',
+        title: 'Where It Went',
+        text: 'Every category on one ring, with its share and amount right below. Income works the same way.',
+        picture: 'where-it-went',
       },
       {
         kind: 'new',

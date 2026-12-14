@@ -466,10 +466,14 @@ const realStore = create<Store>()((set, get) => ({
   },
 }));
 
-/** True inside a first-open sample preview (see components/sample.tsx). */
-export const SampleContext = createContext(false);
+/**
+ * Truthy inside a first-open sample preview (see components/sample.tsx).
+ * 'recent' reads the three-year sample instead of the ten-year one: only the
+ * small debts paid down, no house and mortgage bought partway through.
+ */
+export const SampleContext = createContext<boolean | 'recent'>(false);
 
-let sampleStore: UseBoundStore<StoreApi<Store>> | null = null;
+const sampleStores: Partial<Record<'decade' | 'recent', UseBoundStore<StoreApi<Store>>>> = {};
 
 /** Settings that only change how things are shown, which work in the sample too. */
 const SAMPLE_VIEW_SETTINGS = new Set<string>(['nwRange', 'nwView', 'nwSort', 'payoffOrder', 'changeView']);
@@ -480,8 +484,9 @@ const SAMPLE_VIEW_SETTINGS = new Set<string>(['nwRange', 'nwView', 'nwSort', 'pa
  * synced, since all of those read the real store, and none of its actions do
  * anything. Settings (currency, name, hidden amounts) follow the real ones.
  */
-function getSampleStore(): UseBoundStore<StoreApi<Store>> {
-  if (sampleStore) return sampleStore;
+function getSampleStore(kind: 'decade' | 'recent' = 'decade'): UseBoundStore<StoreApi<Store>> {
+  const made = sampleStores[kind];
+  if (made) return made;
   const real = realStore.getState();
   const inert = Object.fromEntries(
     Object.entries(real)
@@ -500,7 +505,7 @@ function getSampleStore(): UseBoundStore<StoreApi<Store>> {
   };
   // Ten years, so every chart range and yearly view has something to show.
   const store = create<Store>()(
-    () => ({ ...real, ...decadeSampleData(), settings: settingsOf(real.settings), ...inert, updateSettings }) as Store,
+    () => ({ ...real, ...(kind === 'recent' ? sampleData() : decadeSampleData()), settings: settingsOf(real.settings), ...inert, updateSettings }) as Store,
   );
   let lastReal = real.settings;
   realStore.subscribe((state) => {
@@ -508,7 +513,7 @@ function getSampleStore(): UseBoundStore<StoreApi<Store>> {
     lastReal = state.settings;
     store.setState({ settings: settingsOf(state.settings) });
   });
-  sampleStore = store;
+  sampleStores[kind] = store;
   return store;
 }
 
@@ -521,7 +526,7 @@ function useData<T>(selector: (state: Store) => T): T {
   const sample = useContext(SampleContext);
   // A screen is either inside a preview or not for as long as it's mounted.
   // Named as a hook so it's always called as one.
-  const useSource = sample ? getSampleStore() : realStore;
+  const useSource = sample ? getSampleStore(sample === 'recent' ? 'recent' : 'decade') : realStore;
   return useSource(selector);
 }
 

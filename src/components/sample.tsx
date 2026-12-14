@@ -17,9 +17,9 @@ import { Text } from './text';
  * Everything inside draws from made-up sample data instead of the real data:
  * what a page looks like once it's in use, shown before anything is entered.
  */
-export function SampleData({ children, start }: { children: ReactNode; start?: () => void }) {
+export function SampleData({ children, start, recent }: { children: ReactNode; start?: () => void; recent?: boolean }) {
   return (
-    <SampleContext.Provider value={true}>
+    <SampleContext.Provider value={recent ? 'recent' : true}>
       <StartContext.Provider value={start ?? null}>{children}</StartContext.Provider>
     </SampleContext.Provider>
   );

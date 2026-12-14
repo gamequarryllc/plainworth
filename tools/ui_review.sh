@@ -91,11 +91,13 @@ links+=(
   "whats-new-2|plainworth:///whats-new-preview?page=2"
   "whats-new-3|plainworth:///whats-new-preview?page=3"
   "whats-new-4|plainworth:///whats-new-preview?page=4"
+  "whats-new-5|plainworth:///whats-new-preview?page=5"
   "whats-new-free-0|plainworth:///whats-new-preview?page=0&free=1"
   "whats-new-free-1|plainworth:///whats-new-preview?page=1&free=1"
   "whats-new-free-2|plainworth:///whats-new-preview?page=2&free=1"
   "whats-new-free-3|plainworth:///whats-new-preview?page=3&free=1"
   "whats-new-free-4|plainworth:///whats-new-preview?page=4&free=1"
+  "whats-new-free-5|plainworth:///whats-new-preview?page=5&free=1"
   "share|plainworth:///share"
   "export|plainworth:///export"
 )

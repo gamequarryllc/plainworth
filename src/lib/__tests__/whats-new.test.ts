@@ -41,7 +41,7 @@ test('going back to an older version shows nothing', () => {
 
 test('the real notes stay short', () => {
   for (const r of RELEASES) {
-    assert.ok(r.items.length >= 1 && r.items.length <= 5, `${r.version} has ${r.items.length} items`);
+    assert.ok(r.items.length >= 1 && r.items.length <= 6, `${r.version} has ${r.items.length} items`);
     for (const item of r.items) assert.ok(item.text.length <= 110, `${item.title} is too long`);
   }
   assert.equal(latestRelease()?.version, RELEASES[0].version);

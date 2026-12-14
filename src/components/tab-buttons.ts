@@ -13,7 +13,7 @@ import type { HeaderItem, MenuItem } from './header-actions';
  * Settings. `menu` is the section every tab's ••• menu starts with: Hide
  * Amounts (handy when someone can see the screen) and, once there's more than
  * one profile, a submenu to switch between them. They're used now and then,
- * not all the time, so they stay out of the always-on buttons (Alex, Dec 13).
+ * not all the time, so they stay out of the always-on buttons (owner, Dec 13).
  */
 export function useTabButtons(): { left: HeaderItem[]; menu: MenuItem[] } {
   const hidden = useStore((s) => s.settings.hideAmounts);
