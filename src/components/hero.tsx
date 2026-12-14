@@ -30,6 +30,9 @@ export function Hero({ label, value, caption }: { label?: string; value: string;
   const collapse = useCollapse();
   const full = useSharedValue(0);
   const textH = useSharedValue(0);
+  // The small label over the number fades as it docks, so the slim bar holds just the
+  // number on every page (Alex, Dec 14: Spending's bar showed "Spent in 2026", Net Worth's didn't).
+  const labelH = useSharedValue(0);
 
   // The hero is a direct child of the page's content, so its layout y is its
   // place in the page (layout ignores the docking transform).
@@ -37,9 +40,14 @@ export function Hero({ label, value, caption }: { label?: string; value: string;
     full.set(e.nativeEvent.layout.height);
     collapse?.heroTop.set(e.nativeEvent.layout.y);
   };
+  const setDock = () => collapse?.dock.set(PAD_TOP + (textH.get() - labelH.get()) * SMALL + DOCK_BOTTOM);
   const measureText = (e: LayoutChangeEvent) => {
     textH.set(e.nativeEvent.layout.height);
-    collapse?.dock.set(PAD_TOP + e.nativeEvent.layout.height * SMALL + DOCK_BOTTOM);
+    setDock();
+  };
+  const measureLabel = (e: LayoutChangeEvent) => {
+    labelH.set(e.nativeEvent.layout.height);
+    setDock();
   };
 
   // docked: how far it has been held back to stay at the top. p: 0 = full size, 1 = slim bar.
@@ -48,7 +56,7 @@ export function Hero({ label, value, caption }: { label?: string; value: string;
   const inset = collapse?.inset;
   const heroTop = collapse?.heroTop;
   const state = useDerivedValue(() => {
-    const compact = PAD_TOP + textH.value * SMALL + DOCK_BOTTOM;
+    const compact = PAD_TOP + (textH.value - labelH.value) * SMALL + DOCK_BOTTOM;
     if (!offset || !heroTop || heroTop.value < 0) return { docked: 0, p: 0, compact, full: full.value, on: false };
     const scrolled = offset.value + (inset?.value ?? 0) - heroTop.value;
     const room = Math.max(1, full.value - compact);
@@ -84,7 +92,14 @@ export function Hero({ label, value, caption }: { label?: string; value: string;
     const { p, compact, full: h } = state.value;
     return { transform: [{ translateY: -(h - compact) * p }] };
   });
-  const textStyle = useAnimatedStyle(() => ({ transform: [{ scale: 1 - (1 - SMALL) * state.value.p }] }));
+  // Shrinks, and moves up by the fading label's height so the number ends at the top of the bar.
+  const textStyle = useAnimatedStyle(() => {
+    const p = state.value.p;
+    return { transform: [{ translateY: -labelH.value * SMALL * p }, { scale: 1 - (1 - SMALL) * p }] };
+  });
+  const labelStyle = useAnimatedStyle(() => ({
+    opacity: interpolate(state.value.p, [0, 0.35], [1, 0], Extrapolation.CLAMP),
+  }));
   const captionStyle = useAnimatedStyle(() => ({
     opacity: interpolate(state.value.p, [0, 0.35], [1, 0], Extrapolation.CLAMP),
   }));
@@ -114,9 +129,11 @@ export function Hero({ label, value, caption }: { label?: string; value: string;
       <Animated.View pointerEvents="none" style={[styles.rule, { backgroundColor: c.separator }, rule]} />
       <Animated.View pointerEvents="none" style={[styles.text, textStyle]} onLayout={measureText}>
         {label ? (
-          <Text variant="subheadline" color="secondary" weight="500" align="center" numberOfLines={1}>
-            {label}
-          </Text>
+          <Animated.View onLayout={measureLabel} style={labelStyle}>
+            <Text variant="subheadline" color="secondary" weight="500" align="center" numberOfLines={1}>
+              {label}
+            </Text>
+          </Animated.View>
         ) : null}
         <Text variant="largeTitle" rounded tabular align="center" style={styles.value} numberOfLines={1} adjustsFontSizeToFit>
           {value}
