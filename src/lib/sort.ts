@@ -69,15 +69,3 @@ export function accountSortable(s: AccountSummary): Sortable {
 export function sortAccounts(summaries: AccountSummary[], sort: NWSort | undefined): AccountSummary[] {
   return sortBy(summaries, sort, accountSortable);
 }
-
-/** Folds a group of accounts (a category) into one sortable: total, latest update, latest moves added up. */
-export function groupSortable(name: string, items: AccountSummary[]): Sortable {
-  let updated: Sortable['updated'];
-  let change: number | null = null;
-  for (const s of items) {
-    const u = accountSortable(s).updated;
-    if (u && (!updated || u.date > updated.date || (u.date === updated.date && u.at > updated.at))) updated = u;
-    if (s.lastChange != null) change = (change ?? 0) + s.lastChange;
-  }
-  return { name, value: items.reduce((sum, s) => sum + s.balance, 0), updated, change };
-}

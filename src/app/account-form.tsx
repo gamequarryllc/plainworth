@@ -6,6 +6,7 @@ import { DateField } from '@/components/date-field';
 import { Icon } from '@/components/icon';
 import { Row, Section } from '@/components/list';
 import { Screen } from '@/components/screen';
+import { SwipeGroup, SwipeRow } from '@/components/swipe-row';
 import { Text } from '@/components/text';
 import { useMoney } from '@/hooks/use-money';
 import { useToday } from '@/hooks/use-today';
@@ -46,6 +47,23 @@ export default function AccountFormScreen() {
     existing?.categoryId ?? params.categoryId ?? sorted.find((x) => x.kind === 'asset')?.id ?? sorted[0]?.id,
   );
   const [pickCategory, setPickCategory] = useState(isNew && !params.categoryId);
+  const [swipes] = useState(() => new SwipeGroup());
+  // A category made from the list below is picked as soon as it's saved.
+  const [madeFrom, setMadeFrom] = useState<string[] | null>(null);
+  const newCategory = (kind: CategoryKind) => {
+    setMadeFrom(categories.map((x) => x.id));
+    router.push({ pathname: '/category-form', params: { kind } });
+  };
+  const made = madeFrom ? categories.find((x) => !madeFrom.includes(x.id)) : undefined;
+  if (made) {
+    setMadeFrom(null);
+    setCategoryId(made.id);
+    setPickCategory(false);
+  }
+  // The picked category was deleted from the list: fall back to the first one.
+  if (categoryId && !categories.some((x) => x.id === categoryId)) {
+    setCategoryId(sorted.find((x) => x.kind === 'asset')?.id ?? sorted[0]?.id);
+  }
   const [byQuantity, setByQuantity] = useState(!!existing?.unit);
   const [unit, setUnit] = useState(existing?.unit ?? 'oz');
   // A new account follows its name ("Silver" → silver) until a live price is picked by hand.
@@ -251,22 +269,44 @@ export default function AccountFormScreen() {
 
       {pickCategory
         ? (['asset', 'liability'] as const).map((kind) => (
-            <Section key={kind} header={KIND_TITLES[kind]}>
+            <Section
+              key={kind}
+              header={KIND_TITLES[kind]}
+              footer={kind === 'liability' ? 'Swipe a category to rename or delete it.' : undefined}>
               {sorted
                 .filter((x) => x.kind === kind)
                 .map((x) => (
-                  <Row
+                  <SwipeRow
                     key={x.id}
-                    title={x.name}
-                    chevron={false}
-                    accessory={x.id === categoryId ? <Icon name="checkmark" size={17} weight="semibold" color={c.tint} /> : null}
-                    onPress={() => {
-                      haptics.selection();
-                      setCategoryId(x.id);
-                      setPickCategory(false);
-                    }}
-                  />
+                    group={swipes}
+                    actions={[
+                      {
+                        label: 'Edit',
+                        color: '#8E8E93',
+                        onPress: (close) => {
+                          close();
+                          router.push({ pathname: '/category-form', params: { id: x.id } });
+                        },
+                      },
+                    ]}>
+                    <Row
+                      title={x.name}
+                      chevron={false}
+                      accessory={x.id === categoryId ? <Icon name="checkmark" size={17} weight="semibold" color={c.tint} /> : null}
+                      onPress={() => {
+                        haptics.selection();
+                        setCategoryId(x.id);
+                        setPickCategory(false);
+                      }}
+                    />
+                  </SwipeRow>
                 ))}
+              <Row
+                title={`New ${kind === 'asset' ? 'Asset' : 'Liability'} Category`}
+                titleColor="tint"
+                chevron={false}
+                onPress={() => newCategory(kind)}
+              />
             </Section>
           ))
         : null}

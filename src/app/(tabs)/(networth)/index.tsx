@@ -1,21 +1,16 @@
 import { router, useLocalSearchParams } from "expo-router";
 import { StyleSheet } from "react-native";
 
-import {
-  AccountRow,
-  TrendRow,
-} from "@/components/account-row";
+import { AccountRow } from "@/components/account-row";
 import { Button } from "@/components/button";
 import { EmptyState } from "@/components/empty-state";
 import type { HeaderItem, MenuItem } from "@/components/header-actions";
 import { Row, Section } from "@/components/list";
 import { SampleBanner, SampleData, startNetWorth, useNetWorthSample } from "@/components/sample";
 import { Screen } from "@/components/screen";
-import { SortButton } from "@/components/sort-button";
 import { moreButton, useTabButtons } from "@/components/tab-buttons";
 import { TrendHeader } from "@/components/trend-header";
 import { useMoney } from "@/hooks/use-money";
-import { useToday } from "@/hooks/use-today";
 import {
   monthlyInterest,
   PAYOFF_ORDERS,
@@ -26,23 +21,13 @@ import { haptics } from "@/lib/haptics";
 import { liveCurrencySupported } from "@/lib/metals";
 import { STORE_SHOTS } from "@/lib/store-shots";
 import { pageTitle } from "@/lib/name";
-import { formatPercent } from "@/lib/money";
 import {
   buildSeries,
   updatesByAccount,
-  seriesChange,
-  sliceSeries,
   summarizeAccounts,
   totalsOf,
-  type AccountSummary,
 } from "@/lib/networth";
-import {
-  groupSortable,
-  NW_SORTS,
-  DEFAULT_NW_SORT,
-  sortAccounts,
-  sortBy,
-} from "@/lib/sort";
+import { NW_SORTS, DEFAULT_NW_SORT, sortAccounts } from "@/lib/sort";
 import type { CategoryKind } from "@/lib/types";
 import { useStore } from "@/store";
 import { refreshSpotPrices } from "@/store/spot";
@@ -71,12 +56,9 @@ export default function NetWorthTab() {
 function NetWorthScreen({ sample }: { sample?: boolean }) {
   const money = useMoney();
   const tabs = useTabButtons();
-  const today = useToday();
   const accounts = useStore((s) => s.accounts);
   const snapshots = useStore((s) => s.snapshots);
   const categories = useStore((s) => s.nwCategories);
-  const range = useStore((s) => s.settings.nwRange);
-  const view = useStore((s) => s.settings.nwView);
   const currency = useStore((s) => s.settings.currency);
   const payoffOrder = useStore((s) => s.settings.payoffOrder);
   const sort = useStore((s) => s.settings.nwSort) ?? DEFAULT_NW_SORT;
@@ -113,8 +95,6 @@ function NetWorthScreen({ sample }: { sample?: boolean }) {
 
   const openAccount = (id: string) =>
     router.push({ pathname: "/account/[id]", params: { id } });
-  const openCategory = (id: string) =>
-    router.push({ pathname: "/category/[id]", params: { id } });
 
   // View options live in a menu at the top, so the page itself is just the accounts.
   const menu: MenuItem[] = [
@@ -130,15 +110,6 @@ function NetWorthScreen({ sample }: { sample?: boolean }) {
           updateSettings({ nwSort: o.key });
         },
       })),
-    },
-    {
-      label: "Group by Category",
-      icon: "rectangle.stack",
-      isOn: view === "categories",
-      onPress: () =>
-        updateSettings({
-          nwView: view === "categories" ? "accounts" : "categories",
-        }),
     },
   ];
   if (debts.some((s) => s.balance > 0)) {
@@ -164,20 +135,6 @@ function NetWorthScreen({ sample }: { sample?: boolean }) {
         icon: "square.and.arrow.up",
         onPress: () => router.push("/share"),
       },
-      {
-        label: "Categories",
-        icon: "folder",
-        onPress: () => router.push("/categories"),
-      },
-      ...(closedCount > 0
-        ? [
-            {
-              label: "Closed Accounts",
-              icon: "archivebox" as const,
-              onPress: () => router.push("/closed"),
-            },
-          ]
-        : []),
     ],
   });
 
@@ -234,18 +191,6 @@ function NetWorthScreen({ sample }: { sample?: boolean }) {
       `About ${money(interest, { whole: true })} a month goes to interest.`,
     );
 
-  // One sort covers both sections, so the button sits on whichever header comes first.
-  const firstKind = KINDS.find(({ kind }) =>
-    open.some((s) => s.kind === kind),
-  )?.kind;
-  const sortButton = (kind: CategoryKind) =>
-    kind === firstKind ? (
-      <SortButton
-        value={sort}
-        onChange={(nwSort) => updateSettings({ nwSort })}
-      />
-    ) : undefined;
-
   const accountSections = KINDS.map(({ kind, title }) => {
     const items =
       kind === "liability" ? debts : open.filter((s) => s.kind === kind);
@@ -254,7 +199,6 @@ function NetWorthScreen({ sample }: { sample?: boolean }) {
       <Section
         key={kind}
         header={title}
-        headerAccessory={sortButton(kind)}
         footer={
           kind === "liability" && debtNotes.length
             ? debtNotes.join(" ")
@@ -273,61 +217,6 @@ function NetWorthScreen({ sample }: { sample?: boolean }) {
             onPress={() => openAccount(s.account.id)}
           />
         ))}
-      </Section>
-    );
-  });
-
-  const categorySections = KINDS.map(({ kind, title }) => {
-    const kindTotal = kind === "asset" ? totals.assets : totals.liabilities;
-    const groups = categories
-      .filter((cat) => cat.kind === kind)
-      .sort((a, b) => a.order - b.order)
-      .map((category) => {
-        const items: AccountSummary[] = open.filter(
-          (s) => s.account.categoryId === category.id,
-        );
-        return {
-          category,
-          items,
-          total: items.reduce((sum, s) => sum + s.balance, 0),
-        };
-      })
-      .filter((g) => g.items.length > 0);
-    const sortedGroups = sortBy(groups, sort, (g) =>
-      groupSortable(g.category.name, g.items),
-    );
-    if (groups.length === 0) return null;
-    return (
-      <Section
-        key={kind}
-        header={title}
-        headerAccessory={sortButton(kind)}
-        cards
-        sticky
-        style={styles.listSection}
-      >
-        {sortedGroups.map(({ category, items, total }) => {
-          const catSeries = buildSeries(snapshots, accounts, categories, {
-            include: (a) => a.categoryId === category.id,
-          });
-          const share = kindTotal
-            ? ` · ${formatPercent(total / kindTotal)}`
-            : "";
-          const catChange = seriesChange(sliceSeries(catSeries, range, today));
-          return (
-            <TrendRow
-              key={category.id}
-              title={category.name}
-              subtitle={`${items.length} ${items.length === 1 ? "account" : "accounts"}${share}`}
-              value={money(total)}
-              change={catChange.delta}
-              changeRatio={catChange.ratio}
-              invert={kind === "liability"}
-              series={catSeries}
-              onPress={() => openCategory(category.id)}
-            />
-          );
-        })}
       </Section>
     );
   });
@@ -355,7 +244,7 @@ function NetWorthScreen({ sample }: { sample?: boolean }) {
       <>
         <TrendHeader title={title} current={totals.net} series={series} hideChange />
 
-        {view === "categories" ? categorySections : accountSections}
+        {accountSections}
       </>
 
       {closedCount > 0 ? (

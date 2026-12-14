@@ -3,13 +3,11 @@ import { useContext, useState, type ReactElement, type ReactNode } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import Animated, { FadeIn } from "react-native-reanimated";
 
-import { BarAxis, BarChart } from "@/components/bar-chart";
-import { CategoryCard, Readout } from "@/components/category-trend";
 import { EmptyState } from "@/components/empty-state";
 import { Icon } from "@/components/icon";
 import { IncomeSources } from "@/components/income-sources";
 import { InsightCard, RankRow } from "@/components/insight-card";
-import { YearFade, YearPager } from "@/components/year-pager";
+import { YearPager } from "@/components/year-pager";
 import {
   BiggestMoversCard,
   DebtFreeCard,
@@ -40,7 +38,6 @@ import {
 } from "@/components/trend-chart";
 import { useEmergencyFund } from "@/hooks/use-emergency-fund";
 import { useToday } from "@/hooks/use-today";
-import { chartableCategories } from "@/lib/category-trend";
 import { dayNumber, MONTHS, MONTHS_SHORT, parseDateKey } from "@/lib/dates";
 import {
   firstYear,
@@ -67,11 +64,7 @@ import {
 } from "@/lib/outlook";
 import {
   compareYears,
-  creepMonths,
-  creepYear,
-  creepYears,
   distribution,
-  lifestyleCreep,
   netWorthHistory,
   netWorthPace,
   netWorthSoFar,
@@ -80,7 +73,6 @@ import {
   spendHistory,
   spentSoFar,
   yearGoals,
-  type CreepMonth,
   type NetWorthMonth,
   type PeriodUnit,
   type YearGoals,
@@ -101,7 +93,7 @@ const PARTS: { value: Part; label: string }[] = [
 
 /**
  * Progress over time, chart first: where net worth is headed, this year
- * against last, and lifestyle creep. Net Worth and Spending are one tap
+ * against last, where the money went. Net Worth and Spending are one tap
  * apart and never mixed, so neither is thrown off by how much of the other
  * tracker is filled in. As a preview, every card shows its chart's shape
  * with the numbers and answers hidden, and opens Pro when tapped.
@@ -976,10 +968,8 @@ function Spending({ filled }: { filled?: boolean }) {
   const data = useSpendData();
 
   const soFar = spentSoFar(data, year, today);
-  const creepAll = creepMonths(data, today);
   const history = spendHistory(data, today);
   const sp = spendingYear(data, year, today);
-  const chartable = chartableCategories(data, today);
   const cards = useCards([
     lastIndex(soFar) >= 0 ? (
       <SpentYearCard
@@ -989,17 +979,13 @@ function Spending({ filled }: { filled?: boolean }) {
         lastYear={spentSoFar(data, year - 1, today)}
       />
     ) : null,
-    creepYears(creepAll).length ? <CreepCard key="creep" all={creepAll} /> : null,
-    chartable.length ? (
-      <CategoryCard key="category" categories={chartable} />
-    ) : null,
     // Each of these picks its own year, so they show as long as any year has something.
     spendingYears(data, today).length ? <WhereItWentCard key="where" /> : null,
     <IncomeCard key="income" />,
   ]);
 
-  // Four charts and the income card.
-  if (preview && !filled && cards.length < 5) {
+  // Two charts and the income card.
+  if (preview && !filled && cards.length < 3) {
     return (
       <SampleData>
         <Spending filled />
@@ -1351,172 +1337,6 @@ function goalSentence(
   return null;
 }
 
-/** "Jan–Jun 2025", or "Nov 2024–Apr 2025" across a new year. */
-function monthSpan(from: Month, to: Month): string {
-  const a = MONTHS_SHORT[from.month - 1];
-  const b = MONTHS_SHORT[to.month - 1];
-  if (from.year === to.year && from.month === to.month)
-    return `${a} ${to.year}`;
-  return from.year === to.year
-    ? `${a}–${b} ${to.year}`
-    : `${a} ${from.year}–${b} ${to.year}`;
-}
-
-/**
- * Lifestyle creep in plain dollars, one year at a time: every month's
- * spending as a bar, with the steady months before the climb faded and the
- * month it started marked, so "about $1,800 a month, then a raise, then up
- * and up" reads at a glance. Swipe the chart for another year.
- */
-function CreepCard({ all }: { all: CreepMonth[] }) {
-  const c = useColors();
-  const lock = useLock();
-  const money = lock.money;
-  const whole = (cents: number) => money(cents, { whole: true });
-  const hidden = useStore((s) => s.settings.hideAmounts);
-  const today = useToday();
-  const thisYear = parseDateKey(today).y;
-  const years = creepYears(all);
-  const [picked, setPicked] = useState<number | null>(null);
-  const [at, setAt] = useState<number | null>(null);
-  // Locked, it stays on the newest year: swiping to other years is part of Pro.
-  const year = shownYear(years, lock.locked ? null : picked, thisYear);
-  const shownCreep = lifestyleCreep(creepYear(all, year));
-  if (!shownCreep) return null;
-
-  const sentenceFor = (y: number) => {
-    const months = creepYear(all, y);
-    const creep = lifestyleCreep(months);
-    if (!creep) return `Nothing to compare in ${y}.`;
-    const { before, lately, direction, start } = creep;
-    const inYear = y === thisYear ? "" : ` in ${y}`;
-    const diff = lately.spent - before.spent;
-    return direction === "steady" || start == null
-      ? `Steady at about ${whole(lately.spent)} a month${inYear}.`
-      : `${direction === "up" ? "Up" : "Down"} ${whole(Math.abs(diff))} a month since ${MONTHS[months[start].month - 1]}${y === thisYear ? "" : ` ${y}`}.`;
-  };
-  const pick = (y: number) => {
-    setPicked(y);
-    setAt(null);
-  };
-
-  // One scale for every year, so the bars read as one long chart as the years slide by.
-  const scale = Math.max(0, ...all.map((m) => m.spent ?? 0));
-  const formatTick =
-    hidden || lock.locked ? undefined : (v: number) => money(v, { compact: true, whole: true });
-
-  // The stats for the year on screen sit over the chart and fade to the next year's.
-  const header = (() => {
-    const months = creepYear(all, year);
-    const { before, lately, start } = shownCreep;
-    const selected = at != null && at < months.length ? months[at] : null;
-    if (selected) {
-      return (
-        <Readout
-          title={`${MONTHS[selected.month - 1]} ${selected.year}`}
-          items={
-            selected.spent == null
-              ? [{ label: "Nothing entered", value: "" }]
-              : [
-                  { label: "Spent", value: whole(selected.spent), color: c.bar },
-                  ...(selected.earned
-                    ? [{ label: "Earned", value: whole(selected.earned), color: c.up }]
-                    : []),
-                ]
-          }
-        />
-      );
-    }
-    const stats = [
-      {
-        label: `${start == null ? "Earlier" : "Before"} · ${monthSpan(before.from, before.to)}`,
-        value: before.spent,
-        color: undefined,
-      },
-      {
-        label: `Lately · ${monthSpan(lately.from, lately.to)}`,
-        value: lately.spent,
-        color: c.bar,
-      },
-    ];
-    return (
-      <View style={styles.creepStats}>
-        {stats.map((x) => (
-          <View key={x.label} style={styles.creepStat}>
-            <Text variant="footnote" color="secondary" numberOfLines={2}>
-              {x.label}
-            </Text>
-            <Text
-              variant="title3"
-              weight="700"
-              rounded
-              tabular
-              numberOfLines={1}
-              adjustsFontSizeToFit
-              style={x.color ? { color: x.color } : null}
-            >
-              {whole(x.value)}
-              <Text variant="footnote" weight="500" color="secondary">
-                {" a month"}
-              </Text>
-            </Text>
-          </View>
-        ))}
-      </View>
-    );
-  })();
-
-  const page = (y: number) => {
-    const months = creepYear(all, y);
-    const creep = lifestyleCreep(months);
-    if (!creep) return null;
-    const { start } = creep;
-    const bars = months.map((m, i) => ({
-      value: m.spent ?? 0,
-      label: MONTHS_SHORT[m.month - 1][0],
-      faded: start != null && i < start,
-      accessibilityLabel: `${MONTHS[m.month - 1]} ${m.year}: ${m.spent == null ? "nothing entered" : `spent ${money(m.spent, { whole: true })}`}`,
-    }));
-    return (
-      <BarChart
-        bars={bars}
-        selected={y === year ? at : null}
-        onSelect={lock.locked || y !== year ? undefined : setAt}
-        formatTick={formatTick}
-        height={150}
-        scale={scale}
-        bare
-      />
-    );
-  };
-
-  return (
-    <InsightCard
-      label="Lifestyle Creep"
-      sentence={lock.text(
-        sentenceFor(year),
-        "See when your spending started to climb, and how much more a month it is now.",
-      )}
-      {...lock.card}
-      note={`Each bar is what you spent that month. Lately is the year’s last three months. Counts each month once it’s over. Swipe the chart for other years.`}
-    >
-      {/* Same height either way, so the chart stays put under a dragging finger. */}
-      <View style={styles.creepTop}>
-        <YearFade year={year}>{header}</YearFade>
-      </View>
-      <YearPager
-        years={years}
-        value={year}
-        onChange={pick}
-        locked={lock.locked}
-        render={page}
-        axis={<BarAxis scale={scale} height={150} formatTick={formatTick} />}
-      />
-    </InsightCard>
-  );
-}
-
-
 /** What came in this year, by source. Nothing to show without income entered. */
 function IncomeCard() {
   const lock = useLock();
@@ -1757,18 +1577,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 5,
     paddingVertical: 2,
-  },
-  creepTop: {
-    minHeight: 58,
-  },
-  creepStats: {
-    flexDirection: "row",
-    gap: 16,
-    marginBottom: 12,
-  },
-  creepStat: {
-    flex: 1,
-    gap: 2,
   },
   readout: {
     flexDirection: "row",

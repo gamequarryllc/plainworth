@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import type { AccountSummary } from '../networth';
-import { groupSortable, sortAccounts, sortBy } from '../sort';
+import { sortAccounts } from '../sort';
 
 const acct = (name: string, balance: number, date?: string, at = 0, lastChange: number | null = null) =>
   ({
@@ -48,18 +48,4 @@ test('name ignores case', () => {
 
 test('an unknown sort from a newer backup falls back to highest value', () => {
   assert.deepEqual(names(sortAccounts(all, 'nope' as never)), names(sortAccounts(all, 'value')));
-});
-
-test('categories sort by their totals and latest updates', () => {
-  const groups = [
-    { name: 'Metals', items: [silver] },
-    { name: 'Investments', items: [brokerage, roth] },
-    { name: 'Cash', items: [fidelity, fresh] },
-  ];
-  const order = (sort: Parameters<typeof sortBy>[1]) =>
-    sortBy(groups, sort, (g) => groupSortable(g.name, g.items)).map((g) => g.name);
-  assert.deepEqual(order('value'), ['Investments', 'Metals', 'Cash']);
-  assert.deepEqual(order('valueAsc'), ['Cash', 'Metals', 'Investments']);
-  assert.deepEqual(order('updated'), ['Metals', 'Investments', 'Cash']);
-  assert.deepEqual(order('name'), ['Cash', 'Investments', 'Metals']);
 });

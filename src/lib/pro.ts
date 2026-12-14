@@ -11,7 +11,7 @@ export const PRO_FEATURES: { key: ProFeature; icon: SFSymbol; title: string; tex
     key: 'insights',
     icon: 'chart.bar.xaxis',
     title: 'Insights',
-    text: 'Where your net worth is headed, your debt-free date, milestones, monthly change, biggest movers and lifestyle creep.',
+    text: 'Where your net worth is headed, your debt-free date, milestones, monthly change, biggest movers and where your money goes.',
   },
   {
     key: 'widgets',
