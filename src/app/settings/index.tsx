@@ -253,19 +253,8 @@ export default function SettingsScreen() {
         />
       </Section>
 
-      <Section
-        header="General"
-        footer={
-          systemAppLock
-            ? 'To lock Plainworth with Face ID, touch and hold its icon on the Home Screen and choose Require Face ID.'
-            : undefined
-        }>
+      <Section header="General">
         <Row title="Currency" value={`${settings.currency} · ${currencyName}`} onPress={() => router.push('/settings/currency')} />
-        <Row
-          title="Hide Amounts"
-          subtitle="Mask numbers when others can see your screen"
-          accessory={<Switch value={settings.hideAmounts} onValueChange={(v) => updateSettings({ hideAmounts: v })} />}
-        />
         {ownLock ? (
           <Row
             title={`Require ${lockLabel}`}
