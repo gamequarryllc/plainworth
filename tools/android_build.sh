@@ -93,7 +93,8 @@ rm -f "$app/.env.local"
 
 apk="$app/android/app/build/outputs/apk/release/app-release.apk"
 [ -s "$apk" ] || { echo "No APK was made" >&2; exit 1; }
-name="plainworth-$VERSION-$BUILD_NUMBER$([ "$mode" = review ] && echo -review).apk"
+suffix=""; [ "$mode" = review ] && suffix="-review"
+name="plainworth-$VERSION-$BUILD_NUMBER$suffix.apk"
 cp "$apk" "$OUT/$name"
 
 say "Check"
