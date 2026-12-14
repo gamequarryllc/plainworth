@@ -64,7 +64,7 @@ function NetWorthScreen({ sample }: { sample?: boolean }) {
   const sort = useStore((s) => s.settings.nwSort) ?? DEFAULT_NW_SORT;
   const name = useStore((s) => s.settings.name);
   // The made-up sample isn't anyone's: it never goes under a person's or a profile's name.
-  // The big title above the chart: "Alex’s Net Worth" with a name set, else "Net Worth".
+  // The big title above the chart: "Sam’s Net Worth" with a name set, else "Net Worth".
   const title = pageTitle("Net Worth", sample ? undefined : name);
   const updateSettings = useStore((s) => s.updateSettings);
   // App Store screenshot builds: plainworth:///?shot=debts opens at the debts.
