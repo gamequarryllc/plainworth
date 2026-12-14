@@ -135,63 +135,6 @@ export function InsightCard({
   );
 }
 
-/** A ranked line: name and amount, with a thin bar for its size and a short note beside it. */
-export function RankRow({
-  title,
-  value,
-  valueColor,
-  share,
-  color,
-  note,
-  noteColor,
-  onPress,
-}: {
-  title: string;
-  value: string;
-  valueColor?: 'up' | 'down';
-  /** 0 to 1, the bar's length. */
-  share: number;
-  color: string;
-  note?: string;
-  noteColor?: 'up' | 'down' | 'secondary';
-  /** Makes the row a button, e.g. to open its month-by-month chart. */
-  onPress?: () => void;
-}) {
-  const c = useColors();
-  const body = (
-    <>
-      <View style={styles.rankTop}>
-        <Text numberOfLines={1} style={styles.rankTitle}>
-          {title}
-        </Text>
-        <Text tabular color={valueColor ?? 'text'}>
-          {value}
-        </Text>
-      </View>
-      <View style={styles.rankBottom}>
-        <View style={[styles.track, { backgroundColor: c.fill }]}>
-          <View style={[styles.fill, { width: `${Math.max(1.5, share * 100)}%`, backgroundColor: color }]} />
-        </View>
-        {note ? (
-          <Text variant="footnote" tabular color={noteColor ?? 'secondary'} style={styles.rankNote}>
-            {note}
-          </Text>
-        ) : null}
-      </View>
-    </>
-  );
-  if (!onPress) return <View style={styles.rank}>{body}</View>;
-  return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityHint="Shows it month by month"
-      style={({ pressed }) => [styles.rank, pressed && { opacity: 0.5 }]}>
-      {body}
-    </Pressable>
-  );
-}
-
 const styles = StyleSheet.create({
   card: {
     marginTop: 12,
@@ -256,37 +199,5 @@ const styles = StyleSheet.create({
   },
   note: {
     marginTop: 12,
-  },
-  rank: {
-    paddingVertical: 7,
-    gap: 6,
-  },
-  rankTop: {
-    flexDirection: 'row',
-    alignItems: 'baseline',
-    gap: 12,
-  },
-  rankTitle: {
-    flex: 1,
-  },
-  rankBottom: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
-  track: {
-    flex: 1,
-    height: 5,
-    borderRadius: 3,
-    overflow: 'hidden',
-  },
-  fill: {
-    height: 5,
-    borderRadius: 3,
-  },
-  rankNote: {
-    // Wide enough for "−$120 vs 2025", so every bar in a list ends at the same place.
-    minWidth: 92,
-    textAlign: 'right',
   },
 });

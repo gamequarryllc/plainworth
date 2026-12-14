@@ -74,8 +74,6 @@ links=(
 for y in $(seq 0 450 4050); do links+=("in-nw-$y|plainworth:///insights?shot=networth&y=$y"); done
 for y in $(seq 0 450 3600); do links+=("in-sp-$y|plainworth:///insights?shot=spending&y=$y"); done
 links+=(
-  "wiw-0|plainworth:///insights/where-it-went?y=0"
-  "wiw-1|plainworth:///insights/where-it-went?y=600"
   "settings-0|plainworth:///settings?y=0"
   "settings-1|plainworth:///settings?y=550"
   "settings-2|plainworth:///settings?y=1100"

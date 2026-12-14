@@ -92,7 +92,7 @@ shots=(
   "03-where-youre-headed|plainworth:///insights?shot=networth"
   "07-distribution-over-time|plainworth:///insights?shot=distribution"
   "06-emergency-fund|plainworth:///insights?shot=fund"
-  "04-spending-by-category|plainworth:///insights/where-it-went"
+  "04-spending-by-category|plainworth:///insights?shot=spending&y=400"
   "05-debt-payoff-order|plainworth:///?shot=debts"
 )
 for s in "${shots[@]}"; do

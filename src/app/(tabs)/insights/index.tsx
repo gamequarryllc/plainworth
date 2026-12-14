@@ -5,9 +5,9 @@ import Animated, { FadeIn } from "react-native-reanimated";
 
 import { EmptyState } from "@/components/empty-state";
 import { Icon } from "@/components/icon";
+import { WhereItWentCard } from "@/components/spending-cards";
 import { IncomeSources } from "@/components/income-sources";
-import { InsightCard, RankRow } from "@/components/insight-card";
-import { YearPager } from "@/components/year-pager";
+import { InsightCard } from "@/components/insight-card";
 import {
   BiggestMoversCard,
   DebtFreeCard,
@@ -48,7 +48,7 @@ import {
   spendingYears,
   type Month,
 } from "@/lib/insights";
-import { MASK, roundsToZero, sharePercents } from "@/lib/money";
+import { sharePercents } from "@/lib/money";
 import { STORE_SHOTS } from "@/lib/store-shots";
 import {
   goalStatus,
@@ -292,6 +292,9 @@ function DebtFree() {
 }
 function Milestones() {
   return <MilestonesCard lock={useLock()} />;
+}
+function WhereItWent() {
+  return <WhereItWentCard lock={useLock()} />;
 }
 function Movers() {
   return <BiggestMoversCard lock={useLock()} />;
@@ -980,7 +983,7 @@ function Spending({ filled }: { filled?: boolean }) {
       />
     ) : null,
     // Each of these picks its own year, so they show as long as any year has something.
-    spendingYears(data, today).length ? <WhereItWentCard key="where" /> : null,
+    spendingYears(data, today).length ? <WhereItWent key="where" /> : null,
     <IncomeCard key="income" />,
   ]);
 
@@ -1362,106 +1365,10 @@ function IncomeCard() {
         locked: lock.locked,
         totalsFor: (y) => categoryTotals(data, y, ["income"]),
       }}
+      onPress={(id) =>
+        router.push({ pathname: "/insights/category", params: { id } })
+      }
     />
-  );
-}
-
-/**
- * A year's biggest spending categories, with the full list a tap away. A row
- * of years, when there's more than one, shows any of them, each against the
- * year before it.
- */
-function WhereItWentCard() {
-  const c = useColors();
-  const lock = useLock();
-  const money = lock.money;
-  const today = useToday();
-  const data = useSpendData();
-  const whole = (cents: number) => money(cents, { whole: true });
-  const signed = (cents: number) => money(cents, { signed: true, whole: true });
-  const thisYear = parseDateKey(today).y;
-  const years = spendingYears(data, today);
-  const [picked, setPicked] = useState<number | null>(null);
-  // Locked, it stays on the newest year: swiping to other years is part of Pro.
-  const year = shownYear(years, lock.locked ? null : picked, thisYear);
-  const sp = spendingYear(data, year, today);
-  const spBefore = spendingYear(data, year - 1, today);
-  // Only drawn when some year has spending, and `year` is one of those.
-  const top = sp?.categories[0];
-  if (!sp || !top) return null;
-  // The year before needs spending of its own: with only income entered, everything would read as new.
-  const canCompare = !!spBefore?.categories.length && sp.months >= 2 && spBefore.months >= 2;
-  const when = year === thisYear ? "this year" : `in ${year}`;
-  return (
-    <InsightCard
-      label="Where It Went"
-      sentence={lock.text(
-        `${top.category.name} took ${sharePercents(sp.categories.map((x) => x.share))[0]} of your spending ${when}.`,
-        "See every category a month on average, and how each compares with last year.",
-      )}
-      note={
-        canCompare
-          ? `Under each is how much more or less that is a month than in ${year - 1}.`
-          : "Under each is its share of your spending."
-      }
-      onPress={() =>
-        router.push({
-          pathname: "/insights/where-it-went",
-          params: { year: String(year) },
-        })
-      }
-      {...lock.card}
-    >
-      <YearPager
-        years={years}
-        value={year}
-        onChange={setPicked}
-        locked={lock.locked}
-        render={(y) => {
-          const cur = spendingYear(data, y, today);
-          const prev = spendingYear(data, y - 1, today);
-          const first = cur?.categories[0];
-          if (!cur || !first) return null;
-          const compares =
-            !!prev?.categories.length && cur.months >= 2 && prev.months >= 2;
-          const before = new Map(
-            prev?.categories.map((x) => [x.category.id, x.monthly]) ?? [],
-          );
-          const shares = sharePercents(cur.categories.map((x) => x.share));
-          return cur.categories.slice(0, 5).map((x, i) => {
-            const change = compares
-              ? x.monthly - (before.get(x.category.id) ?? 0)
-              : null;
-            return (
-              <RankRow
-                key={x.category.id}
-                title={x.category.name}
-                value={`${whole(x.monthly)}/mo`}
-                share={x.share / first.share}
-                color={c.bar}
-                note={
-                  lock.locked
-                    ? MASK
-                    : change == null
-                      ? shares[i]
-                      : roundsToZero(change)
-                        ? `Same as ${y - 1}`
-                        : `${signed(change)} vs ${y - 1}`
-                }
-                // Spending more is the bad direction.
-                noteColor={
-                  lock.locked || change == null || roundsToZero(change)
-                    ? "secondary"
-                    : change > 0
-                      ? "down"
-                      : "up"
-                }
-              />
-            );
-          });
-        }}
-      />
-    </InsightCard>
   );
 }
 
