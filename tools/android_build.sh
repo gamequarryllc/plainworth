@@ -86,9 +86,16 @@ fi
 } >> "$app/android/gradle.properties"
 
 say "Build the APK ($mode: $archs, version $VERSION, build $BUILD_NUMBER)"
-# Once more if it fails: Maven Central sometimes turns a runner away for a moment.
-(cd "$app/android" && quiet "$logs/gradle.log" ./gradlew assembleRelease --no-daemon --stacktrace) ||
-  { echo "Trying once more…" >&2; sleep 20; (cd "$app/android" && quiet "$logs/gradle-2.log" ./gradlew assembleRelease --no-daemon --stacktrace --info); }
+# Downloads are retried, and the whole build is tried up to three times:
+# Maven Central and the Gradle plugin server sometimes turn a runner away for a moment.
+net="-Dorg.gradle.internal.repository.max.retries=6 -Dorg.gradle.internal.repository.initial.backoff=2000 -Dorg.gradle.internal.http.connectionTimeout=60000 -Dorg.gradle.internal.http.socketTimeout=60000"
+built=""
+for try in 1 2 3; do
+  if (cd "$app/android" && quiet "$logs/gradle-$try.log" ./gradlew assembleRelease --no-daemon --stacktrace $net); then built=1; break; fi
+  echo "Build try $try failed; trying again…" >&2
+  sleep $((try * 30))
+done
+[ -n "$built" ] || exit 1
 rm -f "$app/.env.local"
 
 apk="$app/android/app/build/outputs/apk/release/app-release.apk"

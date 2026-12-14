@@ -80,6 +80,10 @@ jobs:
 
       - name: Set up Gradle (with its cache)
         uses: gradle/actions/setup-gradle@v4
+        with:
+          # Save the downloads from this branch too (by default only main saves them),
+          # so a build doesn't fetch everything again and trip over a busy Maven server.
+          cache-read-only: false
 
       - name: Build the APK
         env:
@@ -141,6 +145,10 @@ jobs:
 
       - name: Set up Gradle (with its cache)
         uses: gradle/actions/setup-gradle@v4
+        with:
+          # Save the downloads from this branch too (by default only main saves them),
+          # so a build doesn't fetch everything again and trip over a busy Maven server.
+          cache-read-only: false
 
       - name: Build the review APK
         env:
