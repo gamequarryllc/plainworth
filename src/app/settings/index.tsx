@@ -553,7 +553,7 @@ function PrivacyNote() {
   );
 }
 
-/** An optional name that makes the Net Worth title "Alex’s Net Worth", with the profiles it's one of. */
+/** An optional name that makes the Net Worth title "Sam’s Net Worth", with the profiles it's one of. */
 function YourName({ profiles }: { profiles: ReactNode }) {
   const c = useColors();
   const name = useStore((s) => s.settings.name) ?? '';

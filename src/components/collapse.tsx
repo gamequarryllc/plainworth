@@ -7,7 +7,7 @@ import { layout } from '@/theme';
 import { Text } from './text';
 
 /**
- * The page header collapses the way Alex's reference app does: as the page
+ * The page header collapses the way the owner's reference app does: as the page
  * scrolls, the chart above the big number drifts up slowly and fades while
  * the number slides up over it, docks at the top, and shrinks into a slim
  * bar. Section headers then stick just under it while rows scroll beneath.

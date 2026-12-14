@@ -8,7 +8,7 @@ type Options = NonNullable<ComponentProps<typeof Stack>['screenOptions']>;
 /**
  * Shared look for every stack: native headers, minimal back button, grouped background.
  * The top bar looks solid and stays put: nothing shows through it as the page
- * scrolls (Alex, Dec 12). iOS keeps its usual layout (the page runs under the
+ * scrolls (owner, Dec 12). iOS keeps its usual layout (the page runs under the
  * bar); Screen covers that strip with the page's color (see TopCover).
  */
 export function useStackOptions(): Options {

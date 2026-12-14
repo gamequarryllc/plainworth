@@ -547,7 +547,7 @@ function HeadedCard({
   const base = growthOf(outlook, mix);
   const own = makePlan(current, pace, outlook, mix);
   // Before there's a pace (2 finished months) or a typed monthly amount, show
-  // only the goal side. Growth alone made goals look decades away (Alex, Dec 12).
+  // only the goal side. Growth alone made goals look decades away (owner, Dec 12).
   if (own == null) return <HeadedWaiting current={current} year={now.year} />;
   const plan: Plan = own;
   const status = goal
