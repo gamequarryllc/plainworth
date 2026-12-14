@@ -19,13 +19,20 @@ const PAGE = { width: 1320, height: 2868 };
 // numbered in this order (the order App Store Connect shows them), whatever their raw name.
 const SHOTS = [
   { file: '01-net-worth', caption: 'Your net worth\nspreadsheet, upgraded.' },
-  { file: '03-where-youre-headed', caption: "See where\nyou're headed." },
+  { file: '09-monthly-change', caption: 'See how much you\ngrew each month.' },
+  { file: '10-milestones', caption: 'Celebrate every\nmilestone.' },
+  { file: '11-headed', caption: "See where\nyou're headed." },
   { file: '07-distribution-over-time', caption: 'See what you own,\nover time.' },
   { file: '05-debt-payoff-order', caption: 'Pay off debt\nfaster.' },
   { file: '08-home-screen-widgets', caption: 'All of it, on your\nHome Screen.' },
   { file: '02-spending-year', caption: 'Plus your budget,\nmonth by month.' },
   { file: '04-spending-by-category', caption: 'See where your\nmoney goes.' },
   { file: '06-emergency-fund', caption: 'Know how long your\nsavings last.' },
+  // Spares at other scroll spots, to pick from (not uploaded).
+  { file: '12-debt-free', caption: 'Know when your\ndebt is gone.' },
+  { file: '13-milestones', caption: 'Celebrate every\nmilestone.' },
+  { file: '14-headed', caption: "See where\nyou're headed." },
+  { file: '15-spending-by-category', caption: 'See where your\nmoney goes.' },
 ];
 
 // The screen on the page: 1320 x 2868 pixels shown 1050 wide.

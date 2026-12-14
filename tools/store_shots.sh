@@ -89,10 +89,16 @@ sleep 12
 shots=(
   "01-net-worth|plainworth:///"
   "02-spending-year|plainworth:///spending"
-  "03-where-youre-headed|plainworth:///insights?shot=networth"
+  "09-monthly-change|plainworth:///insights?shot=networth"
+  "10-milestones|plainworth:///insights?shot=networth&y=980"
+  "11-headed|plainworth:///insights?shot=networth&y=420"
+  "12-debt-free|plainworth:///insights?shot=networth&y=650"
+  "13-milestones|plainworth:///insights?shot=networth&y=1060"
+  "14-headed|plainworth:///insights?shot=networth&y=540"
   "07-distribution-over-time|plainworth:///insights?shot=distribution"
   "06-emergency-fund|plainworth:///insights?shot=fund"
-  "04-spending-by-category|plainworth:///insights?shot=spending&y=400"
+  "04-spending-by-category|plainworth:///insights?shot=spending&y=300"
+  "15-spending-by-category|plainworth:///insights?shot=spending&y=360"
   "05-debt-payoff-order|plainworth:///?shot=debts"
 )
 for s in "${shots[@]}"; do
