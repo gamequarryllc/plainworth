@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams, type Href } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 
 import { Button } from '@/components/button';
 import { Icon } from '@/components/icon';
@@ -10,6 +10,7 @@ import { Text } from '@/components/text';
 import { notify } from '@/lib/dialogs';
 import { haptics } from '@/lib/haptics';
 import { LIFETIME_PRICE, PRO_FEATURES, type ProFeature } from '@/lib/pro';
+import { ACCOUNT, DEVICE, FAKE_PRO_ALLOWED, STORE } from '@/lib/platform';
 import { purchasesAvailable } from '@/lib/purchases';
 import { buyPro, loadOffer, restorePurchases, setTestPro, useProStore } from '@/store/pro';
 import { layout, useColors } from '@/theme';
@@ -34,8 +35,6 @@ function openFeature(feature: ProFeature) {
   else router.push(to);
 }
 
-const DEVICE = Platform.OS === 'android' ? 'phone' : 'iPhone';
-const ACCOUNT = Platform.OS === 'android' ? 'Google account' : 'Apple ID';
 
 /** The Plainworth Pro sheet: what Pro adds, the lifetime offer, and Restore Purchases. */
 export default function ProScreen() {
@@ -56,12 +55,12 @@ export default function ProScreen() {
 
   const buy = async () => {
     if (!purchasesAvailable) {
-      if (__DEV__) {
-        // Expo Go and the web can't buy anything: a test build just switches Pro on.
+      if (FAKE_PRO_ALLOWED) {
+        // Expo Go, the web and Android test APKs can't buy anything: a test build just switches Pro on.
         setTestPro(true);
         haptics.success();
       } else {
-        notify('Purchases aren’t available', 'This copy of Plainworth can’t reach the App Store.');
+        notify('Purchases aren’t available', `This copy of Plainworth can’t reach ${STORE}.`);
       }
       return;
     }
@@ -69,7 +68,7 @@ export default function ProScreen() {
     try {
       const current = offer ?? (await loadOffer());
       if (!current) {
-        notify('Couldn’t reach the App Store', 'Check your connection and try again.');
+        notify(`Couldn’t reach ${STORE}`, 'Check your connection and try again.');
         return;
       }
       const res = await buyPro(current);
@@ -158,7 +157,7 @@ export default function ProScreen() {
             </Text>
           </Pressable>
           {busy ? <ActivityIndicator style={styles.dev} /> : null}
-          {__DEV__ && !purchasesAvailable ? (
+          {FAKE_PRO_ALLOWED && !purchasesAvailable ? (
             <Text variant="caption" color="tertiary" align="center" style={styles.dev}>
               Test build: Unlock turns Pro on without charging anything.
             </Text>

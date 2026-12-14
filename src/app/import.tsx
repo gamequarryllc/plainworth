@@ -1,6 +1,6 @@
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, StyleSheet, Switch, View } from 'react-native';
+import { ActivityIndicator, Platform, StyleSheet, Switch, View } from 'react-native';
 import type { SFSymbol } from 'sf-symbols-typescript';
 
 import { EmptyState } from '@/components/empty-state';
@@ -146,7 +146,7 @@ function ImportScreen() {
     }
     setUsedAi(aiUsed);
     if (!found.length && locked) fail('This PDF Has a Password', 'Save a copy without the password, then try again.');
-    else if (!found.length && !canReadDocuments && picked.some((f) => f.kind === 'pdf')) fail('Not on This Device', 'PDFs are read on iPhone. Excel and CSV files work here.');
+    else if (!found.length && !canReadDocuments && picked.some((f) => f.kind === 'pdf')) fail('Not on This Device', Platform.OS === 'android' ? 'PDFs can’t be read on Android yet. Excel and CSV files work here.' : 'PDFs are read on iPhone. Excel and CSV files work here.');
     else show(found, names, unread);
   };
 
@@ -351,7 +351,7 @@ function ImportScreen() {
           <View key={p.text} style={styles.point}>
             <Icon name={p.icon} size={17} color={c.secondary} style={styles.pointIcon} />
             <Text variant="subheadline" color="secondary" style={styles.pointText}>
-              {p.text === 'device' ? `Read on this ${canReadDocuments ? 'iPhone' : 'device'}. Nothing is uploaded.` : p.text}
+              {p.text === 'device' ? `Read on this ${canReadDocuments ? 'iPhone' : Platform.OS === 'android' ? 'phone' : 'device'}. Nothing is uploaded.` : p.text}
             </Text>
           </View>
         ))}

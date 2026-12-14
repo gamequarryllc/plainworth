@@ -10,6 +10,7 @@ import { Text } from '@/components/text';
 import { useToday } from '@/hooks/use-today';
 import { notify } from '@/lib/dialogs';
 import { exportContents, exportFileName, exportSheets, exportWorkbook } from '@/lib/export';
+import { HAS_WIDGETS } from '@/lib/platform';
 import { LIFETIME_PRICE } from '@/lib/pro';
 import { EXCEL, shareFile } from '@/lib/share-file';
 import { profileLabel } from '@/lib/profiles';
@@ -125,7 +126,7 @@ export default function ExportScreen() {
           ? hasData
             ? 'Shared through the share sheet, so you choose where it goes.'
             : 'Add an account or a month of spending to export.'
-          : 'One time. Also unlocks Insights and Home Screen widgets.'}
+          : HAS_WIDGETS ? 'One time. Also unlocks Insights and Home Screen widgets.' : 'One time. Also unlocks Insights.'}
       </Text>
     </Screen>
   );

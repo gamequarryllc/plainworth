@@ -22,6 +22,7 @@ import { cleanName, NAME_MAX, netWorthLabel, pageTitle } from '@/lib/name';
 import { profileLabel, PROFILE_MAX } from '@/lib/profiles';
 import { askForReminders, reminderPermission, type ReminderPermission } from '@/lib/notifications';
 import { pickTextFile } from '@/lib/pick-file';
+import { DEVICE, TEST_BUILD } from '@/lib/platform';
 import { firstWeekday, formatReminder, MONTH_DAYS, monthDayName, reminderTimes, WEEKDAYS } from '@/lib/reminders';
 import { BACKUP, shareFile } from '@/lib/share-file';
 import type { DateKey, Reminder, ReminderRepeat } from '@/lib/types';
@@ -38,7 +39,6 @@ import { useSync } from '@/store/sync';
 import { loadTestProfile, TEST_SETS } from '@/store/test-data';
 import { layout, type, useColors } from '@/theme';
 
-const DEVICE = Platform.OS === 'android' ? 'phone' : 'iPhone';
 // Set `extra.sourceCodeUrl` in app.json once the repository is public; until then the link and the sentence stay hidden.
 const SOURCE_CODE_URL = Constants.expoConfig?.extra?.sourceCodeUrl as string | undefined;
 
@@ -301,11 +301,19 @@ export default function SettingsScreen() {
         <Row title="Erase All Data" titleColor="down" onPress={onErase} chevron={false} />
       </Section>
 
-      {testStore ? (
+      {testStore || TEST_BUILD ? (
         <Section
-          header="TestFlight"
-          footer="Only in TestFlight. Test as Free hides your test purchase so you can see Plainworth as a free user. Load Test Data opens a new Pro user’s first day (one balance per account, one month of spending), or 3 months, 3 years or 10 years of made-up numbers, in a profile of its own.">
-          <Row title="Test as Free" accessory={<Switch value={testFree} onValueChange={setTestFree} />} />
+          header={testStore ? 'TestFlight' : 'Test Build'}
+          footer={
+            testStore
+              ? 'Only in TestFlight. Test as Free hides your test purchase so you can see Plainworth as a free user. Load Test Data opens a new Pro user’s first day (one balance per account, one month of spending), or 3 months, 3 years or 10 years of made-up numbers, in a profile of its own.'
+              : 'Only in test builds installed by hand, which can’t buy from Google Play. Pro turns Pro on or off. Load Test Data opens a new Pro user’s first day (one balance per account, one month of spending), or 3 months, 3 years or 10 years of made-up numbers, in a profile of its own.'
+          }>
+          {testStore ? (
+            <Row title="Test as Free" accessory={<Switch value={testFree} onValueChange={setTestFree} />} />
+          ) : (
+            <Row title="Pro" accessory={<Switch value={pro} onValueChange={setTestPro} />} />
+          )}
           <Row title="Load Test Data" titleColor="tint" chevron={false} onPress={onTestData} />
           <Row
             title="Show First-Open Question"

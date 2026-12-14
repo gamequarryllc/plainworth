@@ -42,9 +42,12 @@ quiet() {
   local log="$1"; shift
   if "$@" > "$log" 2>&1; then return 0; fi
   echo "$1 failed. Errors:" >&2
-  grep -nE 'error:|e: |FAILURE|What went wrong|Could not|Execution failed|> Task .* FAILED' "$log" | head -60 >&2 || true
-  echo "--- last lines of $(basename "$log") ---" >&2
-  tail -60 "$log" >&2
+  grep -nE '(^|[^a-z])error:|^e: |> Task .* FAILED|Process .* finished with non-zero|expo-modules-autolinking|Error: ' "$log" | grep -v '^[0-9]*:w: ' | head -60 >&2 || true
+  # Gradle's own summary, without the Java stack.
+  awk '/What went wrong/{f=1} /^\* Try:/{f=0} f' "$log" | head -40 >&2 || true
+  grep -E '^Caused by: ' "$log" | sort -u | head -20 >&2 || true
+  echo "--- last lines of $(basename "$log") (no stack) ---" >&2
+  grep -vE '^\s+at ' "$log" | tail -40 >&2
   return 1
 }
 
@@ -81,7 +84,9 @@ fi
 } >> "$app/android/gradle.properties"
 
 say "Build the APK ($mode: $archs, version $VERSION, build $BUILD_NUMBER)"
-(cd "$app/android" && quiet "$logs/gradle.log" ./gradlew assembleRelease --no-daemon --stacktrace)
+# Once more if it fails: Maven Central sometimes turns a runner away for a moment.
+(cd "$app/android" && quiet "$logs/gradle.log" ./gradlew assembleRelease --no-daemon --stacktrace) ||
+  { echo "Trying once more…" >&2; sleep 20; (cd "$app/android" && quiet "$logs/gradle-2.log" ./gradlew assembleRelease --no-daemon --stacktrace --info); }
 rm -f "$app/.env.local"
 
 apk="$app/android/app/build/outputs/apk/release/app-release.apk"

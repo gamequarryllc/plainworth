@@ -1,9 +1,9 @@
 import { router } from 'expo-router';
-import { Platform } from 'react-native';
 import { create } from 'zustand';
 
 import { notify } from '@/lib/dialogs';
 import { haptics } from '@/lib/haptics';
+import { ACCOUNT, FAKE_PRO_ALLOWED, STORE } from '@/lib/platform';
 
 import type { ProFeature } from '@/lib/pro';
 import * as purchases from '@/lib/purchases';
@@ -11,8 +11,8 @@ import { STORE_SHOTS } from '@/lib/store-shots';
 import { storage } from '@/lib/storage';
 
 /**
- * Where Pro came from: bought on the App Store ("lifetime"), or the Developer
- * switch in development builds ("test").
+ * Where Pro came from: bought on the App Store or Google Play ("lifetime"), or
+ * the Pro switch in development builds and Android test APKs ("test").
  */
 export type ProSource = 'lifetime' | 'test';
 
@@ -51,7 +51,7 @@ function sourceOf(s: Pick<ProState, 'owned' | 'test' | 'testStore' | 'testFree'>
 
 const initialOwned = purchases.purchasesAvailable && readFlag(OWNED_KEY);
 // App Store screenshot builds show Pro, so no Unlock cards in the pictures.
-const initialTest = STORE_SHOTS || (__DEV__ && readFlag(TEST_KEY));
+const initialTest = STORE_SHOTS || (FAKE_PRO_ALLOWED && readFlag(TEST_KEY));
 const initialTestFree = purchases.purchasesAvailable && readFlag(TEST_FREE_KEY);
 
 /**
@@ -119,16 +119,14 @@ export async function restorePro() {
   return res;
 }
 
-const ACCOUNT = Platform.OS === 'android' ? 'Google account' : 'Apple ID';
-
 /** The Restore Purchases button (Pro sheet and Settings), with its alerts. */
 export async function restorePurchases() {
   if (!purchases.purchasesAvailable) {
     notify(
       'Nothing to restore',
-      __DEV__
-        ? 'This test build can’t make real purchases. To turn Pro off again, use the Pro switch in Settings › Developer.'
-        : 'This copy of Plainworth can’t reach the App Store.',
+      FAKE_PRO_ALLOWED
+        ? 'This test build can’t make real purchases. To turn Pro off again, use the Pro switch in Settings.'
+        : `This copy of Plainworth can’t reach ${STORE}.`,
     );
     return;
   }
@@ -140,9 +138,9 @@ export async function restorePurchases() {
   } else notify('No purchases found', `Plainworth Pro wasn’t bought with this ${ACCOUNT}.`);
 }
 
-/** Development builds only: turn Pro on or off without buying it. Remembered between launches. */
+/** Development builds and Android test APKs only: turn Pro on or off without buying it. Remembered between launches. */
 export function setTestPro(on: boolean) {
-  if (!__DEV__) return;
+  if (!FAKE_PRO_ALLOWED) return;
   update({ test: on });
   storage.write(TEST_KEY, on ? '1' : '0').catch(() => {});
 }

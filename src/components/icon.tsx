@@ -76,6 +76,8 @@ const MATERIAL: Partial<Record<SFSymbol, MaterialName>> = {
   'arrow.left.arrow.right': 'swap_horiz',
   checklist: 'checklist',
   sparkles: 'auto_awesome',
+  'hand.tap': 'touch_app',
+  'plus.circle': 'add_circle',
 };
 
 export interface IconProps {

@@ -2,17 +2,19 @@ import { requireOptionalNativeModule, type EventSubscription } from 'expo';
 import { Platform } from 'react-native';
 
 import { hasPro, LIFETIME_PRODUCT_ID, type Entitlement } from './entitlements';
+import { STORE, TEST_BUILD } from './platform';
 
 /**
- * App Store purchases, straight through Apple's StoreKit 2 (our own small
- * native module in `modules/plainworth-store`). No outside service and no
- * server: Apple signs every purchase and StoreKit checks the signature on the
- * phone, so only verified purchases count. Nothing about the user's balances
- * or spending is involved.
+ * Store purchases, through our own small native module in
+ * `modules/plainworth-store`: Apple's StoreKit 2 on iPhone, Google Play Billing
+ * on Android. No outside service and no server: the store signs every purchase
+ * and it is checked on the phone, so only verified purchases count. Nothing
+ * about the user's balances or spending is involved.
  *
- * Purchases only work in a real build (a development build, TestFlight or the
- * App Store). Expo Go and the web have no StoreKit module, so there
- * `purchasesAvailable` is false and the Developer switch in Settings stands in.
+ * Purchases only work in a real build (TestFlight or the App Store; on Android a
+ * copy installed from Google Play). Expo Go, the web and test APKs installed by
+ * hand don't use the module, so there `purchasesAvailable` is false and the Pro
+ * switch in Settings stands in.
  */
 
 export { hasPro, LIFETIME_PRODUCT_ID, ownsLifetime, PRO_PRODUCT_IDS, type Entitlement } from './entitlements';
@@ -26,9 +28,13 @@ type StoreModule = {
   addListener(event: 'onPurchasesChanged', listener: (e: { entitlements: Entitlement[] }) => void): EventSubscription;
 };
 
-const store = Platform.OS === 'ios' ? requireOptionalNativeModule<StoreModule>('PlainworthStore') : null;
+// A test APK installed by hand can't buy from Google Play, so it doesn't try.
+const store =
+  Platform.OS === 'ios' || (Platform.OS === 'android' && !TEST_BUILD)
+    ? requireOptionalNativeModule<StoreModule>('PlainworthStore')
+    : null;
 
-/** True when this build can talk to the App Store. */
+/** True when this build can talk to the store (the App Store or Google Play). */
 export const purchasesAvailable = store != null;
 
 /** Something the user can buy, with its price in the buyer's own currency. */
@@ -38,8 +44,10 @@ export type PurchaseResult = 'bought' | 'cancelled' | 'pending' | 'failed';
 
 let started = false;
 
+const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
+
 function message(e: unknown): string {
-  return (e as { message?: string })?.message ?? 'The App Store couldn’t be reached.';
+  return (e as { message?: string })?.message ?? `${cap(STORE)} couldn’t be reached.`;
 }
 
 /** Start once at launch and get told whenever the user's purchases change (a buy, Ask to Buy, a refund). */
@@ -56,7 +64,9 @@ export function startPurchases(onChange: (pro: boolean) => void) {
 
 /**
  * True when this copy buys from Apple's test store: TestFlight or a build run
- * from Xcode. Always false for a copy from the App Store.
+ * from Xcode. Always false for a copy from the App Store, and on Android (Google
+ * Play's testers buy with test cards that are never charged, and can be refunded
+ * from the Play Console).
  */
 export async function isTestStore(): Promise<boolean> {
   if (!store) return false;
@@ -79,7 +89,7 @@ export async function loadOffer(): Promise<Offer | null> {
   }
 }
 
-/** Show Apple's purchase sheet. */
+/** Show the store's purchase sheet. */
 export async function buy(offer: Offer): Promise<{ result: PurchaseResult; message?: string }> {
   if (!store) return { result: 'failed' };
   try {
@@ -92,9 +102,9 @@ export async function buy(offer: Offer): Promise<{ result: PurchaseResult; messa
   }
 }
 
-/** Ask the App Store for anything this Apple ID already bought. */
+/** Ask the store for anything this Apple ID or Google account already bought. */
 export async function restore(): Promise<{ pro: boolean } | { error: string }> {
-  if (!store) return { error: 'This copy of Plainworth can’t reach the App Store.' };
+  if (!store) return { error: `This copy of Plainworth can’t reach ${STORE}.` };
   try {
     return { pro: hasPro(await store.sync()) };
   } catch (e) {

@@ -1,12 +1,14 @@
 import type { SFSymbol } from 'sf-symbols-typescript';
 
+import { HAS_CLOUD_SYNC, HAS_WIDGETS } from './platform';
+
 /**
  * Plainworth Pro. Tracking net worth and spending is always free; Pro adds the
  * extras on top. Early buyers pay once and keep Pro for good.
  */
 export type ProFeature = 'insights' | 'widgets' | 'chart-values' | 'export' | 'sync' | 'profiles';
 
-export const PRO_FEATURES: { key: ProFeature; icon: SFSymbol; title: string; text: string }[] = [
+const ALL_FEATURES: { key: ProFeature; icon: SFSymbol; title: string; text: string }[] = [
   {
     key: 'insights',
     icon: 'chart.bar.xaxis',
@@ -44,6 +46,11 @@ export const PRO_FEATURES: { key: ProFeature; icon: SFSymbol; title: string; tex
     text: 'Separate accounts, spending and Insights for a child, a partner or a business.',
   },
 ];
+
+/** What Pro adds on this phone: Android has no widgets (yet) and no iCloud. */
+export const PRO_FEATURES = ALL_FEATURES.filter(
+  (f) => (f.key !== 'widgets' || HAS_WIDGETS) && (f.key !== 'sync' || HAS_CLOUD_SYNC),
+);
 
 /**
  * The launch price for lifetime Pro, shown until the App Store's own price (in

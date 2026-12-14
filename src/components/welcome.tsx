@@ -17,14 +17,15 @@ import { formatMoney, formatPercent } from '@/lib/money';
 import { buildSeries, seriesChange, sliceSeries, summarizeAccounts, totalsOf, updatesByAccount } from '@/lib/networth';
 import { monthTotals } from '@/lib/spending';
 import { distribution, spentSoFar } from '@/lib/trends';
+import { DEVICE, HAS_CLOUD_SYNC, HAS_WIDGETS } from '@/lib/platform';
 import { widgetSnapshot } from '@/lib/widgets';
 import { sampleData } from '@/store/sample';
 import { setSections, useSections } from '@/store/sections';
 import { previewData } from '@/store/widgets';
 import { layout, useColors, type Colors } from '@/theme';
 
-/** Net Worth, Spending, Pro, Widgets, then the choice. */
-const PAGES = 5;
+/** Net Worth, Spending, Pro, Widgets (iPhone only), then the choice. */
+const PAGES = HAS_WIDGETS ? 5 : 4;
 
 /**
  * Shown on a fresh install, over the tabs: four pages that show what
@@ -246,12 +247,14 @@ export function Welcome({
               </View>
 
               {/* 4 · Widgets */}
-              <View style={[styles.page, pageStyle]}>
-                <View style={[styles.visual, { alignItems: 'center' }]} pointerEvents="none">
-                  <GlanceWidget snap={ex.widget} width={Math.min(inner - 16, GLANCE_SIZE.width, (height - 190) * (GLANCE_SIZE.width / GLANCE_SIZE.height))} />
+              {HAS_WIDGETS ? (
+                <View style={[styles.page, pageStyle]}>
+                  <View style={[styles.visual, { alignItems: 'center' }]} pointerEvents="none">
+                    <GlanceWidget snap={ex.widget} width={Math.min(inner - 16, GLANCE_SIZE.width, (height - 190) * (GLANCE_SIZE.width / GLANCE_SIZE.height))} />
+                  </View>
+                  <Caption title="On your Home Screen" text="Pro widgets show your net worth, spending and goal without opening the app." />
                 </View>
-                <Caption title="On your Home Screen" text="Pro widgets show your net worth, spending and goal without opening the app." />
-              </View>
+              ) : null}
 
               {/* 5 · Choose */}
               <View style={[styles.page, pageStyle]}>
@@ -329,8 +332,10 @@ function Explore({ c, spendingOnly }: { c: Colors; spendingOnly: boolean }) {
     },
     {
       icon: 'lock.fill',
-      title: 'Stays on your iPhone',
-      text: 'No bank login and no sign-up. Nothing leaves your iPhone unless you turn on iCloud sync.',
+      title: `Stays on your ${DEVICE}`,
+      text: HAS_CLOUD_SYNC
+        ? `No bank login and no sign-up. Nothing leaves your ${DEVICE} unless you turn on iCloud sync.`
+        : `No bank login and no sign-up. Nothing leaves your ${DEVICE}.`,
     },
   ];
   return (

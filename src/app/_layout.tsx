@@ -3,10 +3,11 @@ import '@/global.css';
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
-import { AppState, useColorScheme } from 'react-native';
+import { AppState, Platform, useColorScheme } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { configureReanimatedLogger, ReanimatedLogLevel } from 'react-native-reanimated';
 
+import { ChoiceDialog } from '@/components/choice-dialog';
 import { LockGate } from '@/components/lock-gate';
 import { FirstOpen } from '@/components/welcome';
 import { WhatsNew } from '@/components/whats-new';
@@ -115,6 +116,7 @@ export default function RootLayout() {
         <FirstOpen />
         <WhatsNew />
         <LockGate />
+        {Platform.OS === 'android' ? <ChoiceDialog /> : null}
         <StatusBar style="auto" />
       </ThemeProvider>
     </GestureHandlerRootView>

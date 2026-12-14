@@ -5,12 +5,14 @@ import { appVersion } from '@/lib/app-version';
 import { storage } from '@/lib/storage';
 
 /**
- * Apple's own "Enjoying Plainworth?" rating prompt (StoreKit requestReview),
+ * The store's own rating prompt (Apple's StoreKit requestReview, Google Play's
+ * in-app review on Android),
  * asked at most once per app version: right after the person saves their 3rd
  * balance update of that version. Never on the first launch, never while
  * adding accounts (that's setup), never behind a button, never for anything
  * in return. iOS decides whether it actually shows (at most 3 times a year)
- * and never shows it in TestFlight.
+ * and never shows it in TestFlight; Google Play has its own limit and only
+ * shows it in copies installed from Google Play.
  *
  * Kept on this phone only, apart from the user's data, like the other prompts.
  */
@@ -59,7 +61,7 @@ function read(): ReviewState {
  * (the reminder offer): the rating prompt then waits for the next save.
  */
 export function balanceUpdateSaved({ busy = false }: { busy?: boolean } = {}) {
-  if (Platform.OS !== 'ios') return;
+  if (Platform.OS === 'web') return;
   const state = read();
   if (state.asked) return;
   const next = { ...state, updates: state.updates + 1 };

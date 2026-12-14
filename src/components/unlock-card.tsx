@@ -15,7 +15,7 @@ import { Text } from './text';
 export function UnlockCard({ feature, title, text }: { feature: ProFeature; title?: string; text?: string }) {
   const c = useColors();
   const price = useProStore((s) => s.offer?.price) ?? LIFETIME_PRICE;
-  const info = PRO_FEATURES.find((f) => f.key === feature)!;
+  const info = PRO_FEATURES.find((f) => f.key === feature) ?? PRO_FEATURES[0];
   return (
     <View style={[styles.card, { backgroundColor: c.card, borderColor: c.separator }]}>
       <View style={styles.badge}>

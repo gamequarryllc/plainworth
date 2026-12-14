@@ -149,6 +149,14 @@ jobs:
           EXPO_NO_TELEMETRY: "1"
         run: bash tools/android_build.sh review
 
+      - name: Keep the build logs when it fails
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-review-build-logs
+          path: ${{ runner.temp }}/work/logs
+          retention-days: 7
+
       - name: Let the emulator use the runner's KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules

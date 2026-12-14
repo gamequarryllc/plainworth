@@ -1,4 +1,6 @@
-import { Alert } from 'react-native';
+import { Alert, Platform } from 'react-native';
+
+import { askChoice } from '@/store/choice';
 
 export function confirm(opts: {
   title: string;
@@ -35,6 +37,8 @@ export function choose(opts: {
   message?: string;
   options: { label: string; destructive?: boolean }[];
 }): Promise<number | null> {
+  // Android's alert holds three buttons at most, so it gets a list dialog (ChoiceDialog).
+  if (Platform.OS === 'android') return askChoice(opts);
   return new Promise((resolve) => {
     Alert.alert(
       opts.title,
