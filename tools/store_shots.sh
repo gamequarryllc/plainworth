@@ -90,16 +90,11 @@ shots=(
   "01-net-worth|plainworth:///"
   "02-spending-year|plainworth:///spending"
   "09-monthly-change|plainworth:///insights?shot=networth"
+  "12-debt-free|plainworth:///insights?shot=networth&y=620"
   "10-milestones|plainworth:///insights?shot=networth&y=980"
-  "11-headed|plainworth:///insights?shot=networth&y=420"
-  "12-debt-free|plainworth:///insights?shot=networth&y=650"
-  "13-milestones|plainworth:///insights?shot=networth&y=1060"
-  "14-headed|plainworth:///insights?shot=networth&y=540"
   "07-distribution-over-time|plainworth:///insights?shot=distribution"
   "06-emergency-fund|plainworth:///insights?shot=fund"
-  "04-spending-by-category|plainworth:///insights?shot=spending&y=300"
-  "15-spending-by-category|plainworth:///insights?shot=spending&y=360"
-  "05-debt-payoff-order|plainworth:///?shot=debts"
+  "04-spending-by-category|plainworth:///insights?shot=spending&y=230"
 )
 for s in "${shots[@]}"; do
   file="${s%%|*}"; link="${s#*|}"
