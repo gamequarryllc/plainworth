@@ -73,6 +73,7 @@ export const RELEASES: WhatsNewRelease[] = [
         title: 'Where It Went',
         text: 'Every category on one ring, with its share and amount right below. Income works the same way.',
         picture: 'where-it-went',
+        pro: true,
       },
       {
         kind: 'new',
