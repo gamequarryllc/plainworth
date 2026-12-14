@@ -1,0 +1,221 @@
+name: Android build
+
+# Plainworth's pipeline for Android, on GitHub's free Ubuntu runners. No Mac and
+# no EAS: `expo prebuild` writes the Android project and Gradle builds it.
+#
+#   apk      A test APK to install on an Android phone by hand. Download it from the
+#            run's Artifacts (it comes zipped; the .apk is inside). Each run's build
+#            number is higher than the last, so a new APK installs over the old one
+#            and keeps the data. It has a Test Build section in Settings with a Pro
+#            switch, because a copy installed by hand can't buy from Google Play.
+#   review   Every screen photographed in the Android emulator, dark, light and with
+#            bigger text (tools/android_review.sh). Small copies land in
+#            android-review/ on the branch the run came from; full size in Artifacts.
+#   both     apk and review.
+#
+# Nothing here uploads to Google Play.
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "apk = test APK for a phone; review = emulator screenshots; both"
+        required: true
+        type: choice
+        options: [apk, review, both]
+        default: apk
+      version:
+        description: "versionName (blank = app.json's)"
+        required: false
+        type: string
+        default: ""
+      only:
+        description: "review only: screens to photograph, like nw,settings (blank = every screen)"
+        required: false
+        type: string
+        default: ""
+  # The Android work branch builds and reviews itself on every push.
+  push:
+    branches: [claude/project-thread-fgnnus]
+    paths-ignore:
+      - "android-review/**"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  privacy:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Privacy check (no personal information in a public repo)
+        run: python3 tools/privacy_check.py
+
+  apk:
+    needs: privacy
+    if: ${{ (inputs.mode || 'both') != 'review' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Set up Gradle (with its cache)
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Build the APK
+        env:
+          VERSION: ${{ inputs.version }}
+          # Higher every run, so each APK installs over the last one.
+          BUILD_NUMBER: ${{ github.run_number }}
+          OUT: ${{ runner.temp }}/apk
+          WORK: ${{ runner.temp }}/work
+          EXPO_NO_TELEMETRY: "1"
+        run: |
+          set -euo pipefail
+          [ -n "$VERSION" ] || unset VERSION
+          bash tools/android_build.sh apk 2>&1 | tee "$RUNNER_TEMP/build.txt"
+          {
+            echo "### Plainworth for Android (test APK)"
+            echo '```'
+            grep -E "^(package|sdkVersion|targetSdkVersion|native-code|size|== OK)" "$RUNNER_TEMP/build.txt" || true
+            echo '```'
+            echo "Download **plainworth-android** under Artifacts below, unzip it, and open the .apk on the phone."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Keep the APK on the run
+        uses: actions/upload-artifact@v4
+        with:
+          name: plainworth-android
+          path: ${{ runner.temp }}/apk/*.apk
+          retention-days: 30
+
+      - name: Keep the build logs when it fails
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-build-logs
+          path: ${{ runner.temp }}/work/logs
+          retention-days: 7
+
+  review:
+    needs: privacy
+    if: ${{ (inputs.mode || 'both') != 'apk' }}
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    timeout-minutes: 90
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Set up Gradle (with its cache)
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Build the review APK
+        env:
+          OUT: ${{ runner.temp }}/apk
+          WORK: ${{ runner.temp }}/work
+          EXPO_NO_TELEMETRY: "1"
+        run: bash tools/android_build.sh review
+
+      - name: Let the emulator use the runner's KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Photograph the screens in the emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          REVIEW_ONLY: ${{ inputs.only }}
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_7
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: bash tools/android_review.sh "$(ls ${{ runner.temp }}/apk/*.apk | head -1)" "${{ runner.temp }}/review"
+
+      - name: Keep them on the run
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-review
+          path: ${{ runner.temp }}/review
+          retention-days: 14
+
+      # Smaller copies on the branch the run came from, so they can be looked at
+      # without downloading the artifact. Not for release branches.
+      - name: Save small copies to the branch
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          [ -d "$RUNNER_TEMP/review" ] || exit 0
+          python3 -m pip install --quiet --break-system-packages pillow
+          rm -rf android-review && mkdir -p android-review
+          python3 - "$RUNNER_TEMP/review" android-review <<'PY'
+          import os, sys
+          from PIL import Image
+          src, dst = sys.argv[1], sys.argv[2]
+          for d in sorted(os.listdir(src)):
+              p = os.path.join(src, d)
+              if not os.path.isdir(p):
+                  continue
+              os.makedirs(os.path.join(dst, d), exist_ok=True)
+              for f in sorted(os.listdir(p)):
+                  if not f.endswith(".png"):
+                      continue
+                  try:
+                      im = Image.open(os.path.join(p, f)).convert("RGB")
+                  except Exception:
+                      continue
+                  im.thumbnail((1000, 1000))
+                  im.save(os.path.join(dst, d, f[:-4] + ".jpg"), quality=70)
+          PY
+          cp "$RUNNER_TEMP/review/logcat.txt" android-review/ 2>/dev/null || true
+          git config user.name "Game Quarry LLC"
+          git config user.email gamequarryllc@protonmail.com
+          git add android-review
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -q -m "Android layout review pictures (not for release)"
+          for i in 1 2 3 4; do
+            git pull -q --rebase "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "$BRANCH" || true
+            git push -q "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "HEAD:$BRANCH" && exit 0
+            sleep 5
+          done
+          exit 1
