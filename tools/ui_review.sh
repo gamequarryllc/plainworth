@@ -164,6 +164,11 @@ if [ -n "${REVIEW_DEVICES:-}" ]; then
       duo)
         if [ "$duo" = "-" ]; then echo "This Xcode has no foldable iPhone Simulator" >&2
         else configs+=("duo-dark|$duo|dark|large" "duo-light|$duo|light|large" "duo-landscape-dark|$duo|dark|large|landscape"); fi ;;
+      ipad-landscape)
+        configs+=(
+          "ipad13-landscape-dark|$ipad_big|dark|large|landscape"
+          "ipad11-landscape-light|$ipad_mid|light|large|landscape"
+        ) ;;
       iphone)
         configs+=("se-dark|$small|dark|large" "max-dark|$big|dark|large") ;;
     esac
@@ -174,9 +179,11 @@ fi
 # (simctl can't rotate). The runner's session allows UI scripting.
 rotate() {
   local udid="$1" dir app name
-  dir="$(xcode-select -p)/Applications"
-  ls "$dir" || true
-  app="$(ls -d "$dir"/Simulator.app "$dir"/*Device*Hub*.app 2>/dev/null | head -1)"
+  # Where the Simulator app lives moves between Xcode versions: look for it.
+  dir="$(dirname "$(dirname "$(xcode-select -p)")")"
+  app="$( { mdfind "kMDItemCFBundleIdentifier == 'com.apple.iphonesimulator'" 2>/dev/null; \
+            find "$dir" /Applications -maxdepth 6 \( -name 'Simulator.app' -o -name '*Device Hub*.app' \) 2>/dev/null; } | grep -i "$dir" | head -1)"
+  [ -n "$app" ] || app="$(find "$dir" /Applications /System/Applications -maxdepth 6 \( -name 'Simulator.app' -o -name '*Device Hub*.app' \) 2>/dev/null | head -1)"
   [ -n "$app" ] || { echo "No Simulator app found to rotate with"; return 0; }
   name="$(basename "$app" .app)"
   echo "rotating with $name"
@@ -231,7 +238,10 @@ PY
     file="${l%%|*}"; link="${l#*|}"
     limit 60 xcrun simctl openurl "$udid" "$link" || echo "openurl $file failed"
     sleep 3
-    xcrun simctl io "$udid" screenshot --type=png "$OUT/$cname/$file.png" > /dev/null 2>&1 || true
+    # A foldable has two screens: take the inner (unfolded) one when there's a choice.
+    xcrun simctl io "$udid" screenshot --type=png "$OUT/$cname/$file.png" > "$WORK/shot.log" 2>&1 \
+      || xcrun simctl io "$udid" screenshot --type=png --display=internal "$OUT/$cname/$file.png" >> "$WORK/shot.log" 2>&1 \
+      || { echo "screenshot $file failed:"; head -5 "$WORK/shot.log"; }
   done
   # Which way the pictures came out, for the log.
   first="$(ls "$OUT/$cname"/*.png 2>/dev/null | head -1)"
