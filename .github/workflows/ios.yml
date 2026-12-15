@@ -72,7 +72,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: ios-${{ github.event_name }}-${{ github.ref }}
+  group: ios-${{ github.event_name }}-${{ github.ref }}-${{ inputs.runner || 'macos-latest' }}
   cancel-in-progress: true
 
 env:
