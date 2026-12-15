@@ -1,6 +1,7 @@
 import { Fragment } from 'react';
-import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
+import { useWidth } from '@/hooks/use-width';
 import { layout, useColors } from '@/theme';
 
 import { Icon } from './icon';
@@ -47,13 +48,13 @@ export function MonthsTable({
   total?: TableRow;
 }) {
   const c = useColors();
-  const { width } = useWindowDimensions();
+  const [width, onWidth] = useWidth();
   // Columns narrow on small phones so the names still fit.
   const fit = Math.floor((width - 2 * layout.margin - CHEVRON - NAME_MIN) / Math.max(1, columns.length));
   // Each column's width includes the gap on its left; the amount fits in what's left.
   const column = { width: Math.max(52, Math.min(COLUMN + GAP, fit)), paddingLeft: GAP };
   return (
-    <View style={styles.section}>
+    <View style={styles.section} onLayout={onWidth}>
       <View style={styles.header} accessibilityRole="header">
         <Text variant="footnote" color="secondary" numberOfLines={1} style={styles.name}>
           {title.toUpperCase()}

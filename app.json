@@ -9,7 +9,7 @@
     "userInterfaceStyle": "automatic",
     "ios": {
       "bundleIdentifier": "com.gamequarry.plainworth",
-      "supportsTablet": false,
+      "supportsTablet": true,
       "entitlements": {
         "com.apple.developer.icloud-container-identifiers": ["iCloud.com.gamequarry.plainworth"],
         "com.apple.developer.ubiquity-container-identifiers": ["iCloud.com.gamequarry.plainworth"],

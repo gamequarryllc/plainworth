@@ -10,6 +10,10 @@
 # screens whose names start with one of those, on the SE and the big iPhone in
 # dark and light, which takes minutes instead of the whole review.
 #
+# REVIEW_DEVICES (optional): blank = the iPhones above; "ipad" = the biggest and
+# smallest iPads, portrait and landscape, dark and light; "duo" = the foldable
+# iPhone Simulator, if this Xcode has one.
+#
 # Nothing is signed and nothing is uploaded here.
 set -euo pipefail
 
@@ -63,6 +67,15 @@ small=(sorted(se)[-1] if se else [t for t in ts if re.search(r"iPhone-1\d(e|-min
 mx=sorted([t for t in ts if re.search(r"iPhone-\d+-Pro-Max$",t)],key=lambda t:int(re.findall(r"\d+",t)[0]))
 print(small, mx[-1])')
 echo "runtime $runtime, small $small, big $big"
+# The biggest and smallest iPads, and a foldable iPhone if this Xcode has one.
+read -r ipad_big ipad_small duo < <(xcrun simctl list devicetypes -j | python3 -c '
+import json,re,sys
+ts=[t["identifier"] for t in json.load(sys.stdin)["devicetypes"]]
+pro=[t for t in ts if re.search(r"iPad-Pro-13",t)] or [t for t in ts if "iPad-Pro" in t]
+mini=[t for t in ts if "iPad-mini" in t] or [t for t in ts if "iPad" in t]
+duo=[t for t in ts if re.search(r"duo|fold",t,re.I)]
+print(sorted(pro)[-1] if pro else "-", sorted(mini)[-1] if mini else "-", sorted(duo)[-1] if duo else "-")')
+echo "iPads $ipad_big $ipad_small, foldable $duo"
 
 links=(
   "nw-0|plainworth:///?y=0"
@@ -126,8 +139,36 @@ configs=(
 if [ -n "${REVIEW_ONLY:-}" ]; then
   configs=("se-dark|$small|dark|large" "se-light|$small|light|large" "max-dark|$big|dark|large")
 fi
+case "${REVIEW_DEVICES:-}" in
+  ipad)
+    configs=(
+      "ipad13-portrait-dark|$ipad_big|dark|large"
+      "ipad13-landscape-dark|$ipad_big|dark|large|landscape"
+      "ipad13-portrait-light|$ipad_big|light|large"
+      "ipad13-landscape-light|$ipad_big|light|large|landscape"
+      "ipadmini-portrait-dark|$ipad_small|dark|large"
+      "ipadmini-landscape-light|$ipad_small|light|large|landscape"
+    ) ;;
+  duo)
+    [ "$duo" != "-" ] || { echo "This Xcode has no foldable iPhone Simulator" >&2; exit 1; }
+    configs=("duo-dark|$duo|dark|large" "duo-light|$duo|light|large") ;;
+esac
+
+# Turns the Simulator on its side through the Simulator app's Device menu
+# (simctl can't rotate). The runner's session allows UI scripting.
+rotate() {
+  local udid="$1"
+  open -a Simulator --args -CurrentDeviceUDID "$udid"
+  sleep 10
+  osascript -e 'tell application "Simulator" to activate' || true
+  sleep 1
+  osascript -e 'tell application "System Events" to tell process "Simulator" to click menu item "Rotate Left" of menu "Device" of menu bar 1' \
+    || osascript -e 'tell application "System Events" to key code 123 using command down' \
+    || echo "Could not rotate"
+  sleep 4
+}
 for cfg in "${configs[@]}"; do
-  IFS='|' read -r cname dev look size <<< "$cfg"
+  IFS='|' read -r cname dev look size turn <<< "$cfg"
   say "$cname"
   udid="$(xcrun simctl create "Review $cname" "$dev" "$runtime")"
   python3 - "$HOME/Library/Developer/CoreSimulator/Devices/$udid/data/Library/Preferences" "$bundle" <<'PY'
@@ -145,6 +186,7 @@ PY
   xcrun simctl install "$udid" "$built"
   xcrun simctl launch "$udid" "$bundle" > /dev/null
   sleep 12
+  if [ "${turn:-}" = landscape ]; then rotate "$udid"; fi
   mkdir -p "$OUT/$cname"
   for l in "${links[@]}"; do
     file="${l%%|*}"; link="${l#*|}"
@@ -152,6 +194,10 @@ PY
     sleep 3
     xcrun simctl io "$udid" screenshot --type=png "$OUT/$cname/$file.png" > /dev/null 2>&1 || true
   done
+  # Which way the pictures came out, for the log.
+  first="$(ls "$OUT/$cname"/*.png 2>/dev/null | head -1)"
+  [ -n "$first" ] && sips -g pixelWidth -g pixelHeight "$first" | tail -2 | tr '\n' ' ' && echo
+  if [ "${turn:-}" = landscape ]; then osascript -e 'tell application "Simulator" to quit' || true; sleep 3; fi
   xcrun simctl shutdown "$udid" > /dev/null 2>&1 || true
   xcrun simctl delete "$udid" > /dev/null 2>&1 || true
 done

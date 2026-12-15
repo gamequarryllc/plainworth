@@ -88,4 +88,14 @@ export const layout = {
   /** Corner radius for floating things like menus. Lists and cards are square. */
   radius: Platform.OS === 'android' ? 16 : Platform.OS === 'ios' && !modernIOS ? 10 : 26,
   rowHeight: Platform.OS === 'ios' && !modernIOS ? 44 : 46,
+  /**
+   * The widest a page's content gets. On an iPhone the page is narrower than
+   * this, so it fills the screen; on an iPad or an unfolded phone the column
+   * stays this wide, centered, so lines and charts don't stretch across.
+   */
+  readable: 700,
+  /** Two columns of cards once the window is this wide (iPad landscape, wide windows). */
+  twoColumns: 1000,
+  /** A navigation bar's height with a regular (not large) title: taller on iPad. */
+  navBar: Platform.OS === 'ios' && Platform.isPad ? 50 : 44,
 };

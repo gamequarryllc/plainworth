@@ -184,7 +184,7 @@ export function Screen({ title, large, left, right: rightItems, children, scroll
             keyboardDismissMode="interactive"
             keyboardShouldPersistTaps="handled"
             refreshControl={onRefresh ? <RefreshControl refreshing={refreshing} onRefresh={refresh} /> : undefined}>
-            <View ref={contentRef} collapsable={false} onLayout={measureRest}>
+            <View ref={contentRef} collapsable={false} onLayout={measureRest} style={styles.readable}>
               {/* Rows added or removed later slide and fade in place; the first draw just appears. */}
               <LayoutAnimationConfig skipEntering>
                 {inlineTitle ? <LargeTitle title={title ?? ''} left={left} right={right} /> : null}
@@ -200,8 +200,10 @@ export function Screen({ title, large, left, right: rightItems, children, scroll
         </ScrollLock.Provider>
       ) : (
         <View style={{ flex: 1, backgroundColor: c.background }}>
-          {sample ? <SampleStrip /> : null}
-          {children}
+          <View style={[styles.readable, { flex: 1 }]}>
+            {sample ? <SampleStrip /> : null}
+            {children}
+          </View>
         </View>
       )}
     </>
@@ -316,6 +318,12 @@ const styles = StyleSheet.create({
   content: {
     paddingBottom: isWeb ? 110 : 40,
   },
+  // Full width on a phone; a centered column on a wide screen (iPad, unfolded phone).
+  readable: {
+    width: '100%',
+    maxWidth: layout.readable,
+    alignSelf: 'center',
+  },
   largeTitle: {
     paddingHorizontal: layout.margin,
     paddingTop: 8,
@@ -341,11 +349,8 @@ function TopCover({ inset, collapsedLarge }: { inset: SharedValue<number>; colla
   const c = useColors();
   const safeTop = useSafeAreaInsets().top;
   const style = useAnimatedStyle(() => ({
-    height: collapsedLarge ? safeTop + NAV_BAR : inset.value,
+    height: collapsedLarge ? safeTop + layout.navBar : inset.value,
   }));
   if (Platform.OS !== 'ios') return null;
   return <Animated.View pointerEvents="none" style={[styles.topCover, { backgroundColor: c.background }, style]} />;
 }
-
-/** An iPhone navigation bar's height with a regular (not large) title. */
-const NAV_BAR = 44;

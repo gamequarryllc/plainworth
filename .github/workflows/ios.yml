@@ -18,6 +18,7 @@ name: iOS build
 #   ui-review   Every screen photographed in the Simulator on a small and a big iPhone,
 #               dark and light, and larger text sizes, for a layout check
 #               (tools/ui_review.sh). Download them from the run's Artifacts.
+#               With devices = ipad, the iPads instead (portrait and landscape).
 #   screenshots-upload-saved  Uploads the pictures saved in store/screenshots/ on the
 #               branch (the approved ones) the same way, without taking them again.
 #
@@ -40,6 +41,11 @@ on:
         default: ""
       only:
         description: "ui-review only: screens to photograph, like nw,settings (blank = every screen)"
+        required: false
+        type: string
+        default: ""
+      devices:
+        description: "ui-review only: blank = iPhones; ipad = iPads (portrait + landscape); duo = foldable iPhone"
         required: false
         type: string
         default: ""
@@ -90,7 +96,7 @@ jobs:
 
   build:
     needs: privacy
-    if: ${{ !startsWith(inputs.mode || 'check', 'screenshots') && inputs.mode != 'ui-review' }}
+    if: ${{ !startsWith(inputs.mode || 'check', 'screenshots') && inputs.mode != 'ui-review' && inputs.mode != 'probe' }}
     # To build on your own Mac later, change this line to: runs-on: [self-hosted, macOS]
     runs-on: macos-latest
     timeout-minutes: 75
@@ -169,7 +175,7 @@ jobs:
   review:
     needs: privacy
     if: ${{ inputs.mode == 'ui-review' }}
-    runs-on: macos-latest
+    runs-on: ${{ inputs.runner || 'macos-latest' }}
     permissions:
       contents: write
     timeout-minutes: 150
@@ -203,6 +209,7 @@ jobs:
           WORK: ${{ runner.temp }}/review-work
           EXPO_NO_TELEMETRY: "1"
           REVIEW_ONLY: ${{ inputs.only }}
+          REVIEW_DEVICES: ${{ inputs.devices }}
         run: bash tools/ui_review.sh "$RUNNER_TEMP/review"
 
       - name: Keep them on the run
