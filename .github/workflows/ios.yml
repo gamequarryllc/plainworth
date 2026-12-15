@@ -98,7 +98,7 @@ jobs:
     needs: privacy
     if: ${{ !startsWith(inputs.mode || 'check', 'screenshots') && inputs.mode != 'ui-review' && inputs.mode != 'probe' }}
     # To build on your own Mac later, change this line to: runs-on: [self-hosted, macOS]
-    runs-on: macos-latest
+    runs-on: ${{ inputs.runner || 'macos-latest' }}
     timeout-minutes: 75
     steps:
       - name: Check out
