@@ -189,9 +189,13 @@ rotate() {
     || echo "Could not rotate"
   sleep 4
 }
-for cfg in "${configs[@]}"; do
-  IFS='|' read -r cname dev look size turn <<< "$cfg"
-  say "$cname"
+xcrun simctl help ui 2>&1 | head -30 || true
+
+# Gives up on a command after some seconds (macOS has no `timeout`).
+limit() { local secs="$1"; shift; perl -e 'alarm shift; exec @ARGV' "$secs" "$@"; }
+
+shoot_config() {
+  local cname="$1" dev="$2" look="$3" size="$4" turn="$5"
   # Some devices (the foldable) come with their own runtime: use the newest one that supports the device.
   devruntime="$(xcrun simctl list runtimes available -j | python3 -c '
 import json,sys
@@ -202,7 +206,7 @@ rs.sort(key=lambda r:[int(x) for x in r["version"].split(".")])
 print(rs[-1]["identifier"] if rs else "")' "$dev")"
   [ -n "$devruntime" ] || devruntime="$runtime"
   echo "device $dev on $devruntime"
-  udid="$(xcrun simctl create "Review $cname" "$dev" "$devruntime")" || { echo "Could not make a $dev Simulator; skipping $cname"; continue; }
+  udid="$(xcrun simctl create "Review $cname" "$dev" "$devruntime")" || { echo "Could not make a $dev Simulator; skipping $cname"; return 1; }
   python3 - "$HOME/Library/Developer/CoreSimulator/Devices/$udid/data/Library/Preferences" "$bundle" <<'PY'
 import os, plistlib, sys
 folder, bundle = sys.argv[1], sys.argv[2]
@@ -210,27 +214,40 @@ os.makedirs(folder, exist_ok=True)
 with open(os.path.join(folder, "com.apple.launchservices.schemeapproval.plist"), "wb") as f:
     plistlib.dump({"com.apple.CoreSimulator.CoreSimulatorBridge-->plainworth": bundle}, f)
 PY
+  echo "boot $(date +%T)"
   xcrun simctl boot "$udid"
-  xcrun simctl bootstatus "$udid" -b > /dev/null
+  limit 600 xcrun simctl bootstatus "$udid" | tail -3
+  echo "booted $(date +%T)"
   xcrun simctl ui "$udid" appearance "$look"
   xcrun simctl ui "$udid" content_size "$size" || echo "content_size $size not supported"
   xcrun simctl status_bar "$udid" override --time "9:41" --batteryState charged --batteryLevel 100 || true
-  xcrun simctl install "$udid" "$built"
-  xcrun simctl launch "$udid" "$bundle" > /dev/null
+  echo "install $(date +%T)"
+  limit 300 xcrun simctl install "$udid" "$built"
+  limit 120 xcrun simctl launch "$udid" "$bundle"
   sleep 12
   if [ "${turn:-}" = landscape ]; then rotate "$udid"; fi
   mkdir -p "$OUT/$cname"
   for l in "${links[@]}"; do
     file="${l%%|*}"; link="${l#*|}"
-    xcrun simctl openurl "$udid" "$link"
+    limit 60 xcrun simctl openurl "$udid" "$link" || echo "openurl $file failed"
     sleep 3
     xcrun simctl io "$udid" screenshot --type=png "$OUT/$cname/$file.png" > /dev/null 2>&1 || true
   done
   # Which way the pictures came out, for the log.
   first="$(ls "$OUT/$cname"/*.png 2>/dev/null | head -1)"
-  [ -n "$first" ] && sips -g pixelWidth -g pixelHeight "$first" | tail -2 | tr '\n' ' ' && echo
+  if [ -n "$first" ]; then sips -g pixelWidth -g pixelHeight "$first" | tail -2 | tr '\n' ' '; echo; fi
   if [ "${turn:-}" = landscape ]; then killall Simulator "Device Hub" > /dev/null 2>&1 || true; sleep 3; fi
   xcrun simctl shutdown "$udid" > /dev/null 2>&1 || true
   xcrun simctl delete "$udid" > /dev/null 2>&1 || true
+}
+
+for cfg in "${configs[@]}"; do
+  IFS='|' read -r cname dev look size turn <<< "$cfg"
+  say "$cname"
+  # One device that won't start doesn't stop the others.
+  ( set -e; shoot_config "$cname" "$dev" "$look" "$size" "${turn:-}" ) || {
+    echo "$cname failed; going on"
+    xcrun simctl shutdown all > /dev/null 2>&1 || true
+  }
 done
 say "OK: $OUT"
