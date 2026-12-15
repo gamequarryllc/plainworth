@@ -45,7 +45,7 @@ on:
         type: string
         default: ""
       devices:
-        description: "ui-review only: blank = iPhones; ipad = iPads (portrait + landscape); duo = foldable iPhone"
+        description: "ui-review only: blank = iPhones; comma list of ipad, duo, iphone"
         required: false
         type: string
         default: ""

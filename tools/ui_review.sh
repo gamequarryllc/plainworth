@@ -140,22 +140,29 @@ configs=(
 if [ -n "${REVIEW_ONLY:-}" ]; then
   configs=("se-dark|$small|dark|large" "se-light|$small|light|large" "max-dark|$big|dark|large")
 fi
-case "${REVIEW_DEVICES:-}" in
-  ipad)
-    configs=(
-      "ipad13-portrait-dark|$ipad_big|dark|large"
-      "ipad13-landscape-dark|$ipad_big|dark|large|landscape"
-      "ipad13-portrait-light|$ipad_big|light|large"
-      "ipad13-landscape-light|$ipad_big|light|large|landscape"
-      "ipad11-portrait-dark|$ipad_mid|dark|large"
-      "ipad11-landscape-light|$ipad_mid|light|large|landscape"
-      "ipadmini-portrait-dark|$ipad_small|dark|large"
-      "ipadmini-landscape-light|$ipad_small|light|large|landscape"
-    ) ;;
-  duo)
-    [ "$duo" != "-" ] || { echo "This Xcode has no foldable iPhone Simulator" >&2; exit 1; }
-    configs=("duo-dark|$duo|dark|large" "duo-light|$duo|light|large") ;;
-esac
+if [ -n "${REVIEW_DEVICES:-}" ]; then
+  configs=()
+  IFS=',' read -r -a kinds <<< "$REVIEW_DEVICES"
+  for kind in "${kinds[@]}"; do
+    case "$(echo "$kind" | xargs)" in
+      ipad)
+        configs+=(
+          "ipad13-portrait-dark|$ipad_big|dark|large"
+          "ipad13-landscape-dark|$ipad_big|dark|large|landscape"
+          "ipad13-portrait-light|$ipad_big|light|large"
+          "ipad13-landscape-light|$ipad_big|light|large|landscape"
+          "ipad11-portrait-dark|$ipad_mid|dark|large"
+          "ipad11-landscape-light|$ipad_mid|light|large|landscape"
+          "ipadmini-portrait-dark|$ipad_small|dark|large"
+        ) ;;
+      duo)
+        if [ "$duo" = "-" ]; then echo "This Xcode has no foldable iPhone Simulator" >&2
+        else configs+=("duo-dark|$duo|dark|large" "duo-light|$duo|light|large" "duo-landscape-dark|$duo|dark|large|landscape"); fi ;;
+      iphone)
+        configs+=("se-dark|$small|dark|large" "max-dark|$big|dark|large") ;;
+    esac
+  done
+fi
 
 # Turns the Simulator on its side through the Simulator app's Device menu
 # (simctl can't rotate). The runner's session allows UI scripting.
@@ -173,7 +180,17 @@ rotate() {
 for cfg in "${configs[@]}"; do
   IFS='|' read -r cname dev look size turn <<< "$cfg"
   say "$cname"
-  udid="$(xcrun simctl create "Review $cname" "$dev" "$runtime")"
+  # Some devices (the foldable) come with their own runtime: use the newest one that supports the device.
+  devruntime="$(xcrun simctl list runtimes available -j | python3 -c '
+import json,sys
+dev=sys.argv[1]
+rs=[r for r in json.load(sys.stdin)["runtimes"] if r.get("platform","iOS")=="iOS" and r["isAvailable"]
+    and any(t.get("identifier")==dev for t in r.get("supportedDeviceTypes",[]))]
+rs.sort(key=lambda r:[int(x) for x in r["version"].split(".")])
+print(rs[-1]["identifier"] if rs else "")' "$dev")"
+  [ -n "$devruntime" ] || devruntime="$runtime"
+  echo "device $dev on $devruntime"
+  udid="$(xcrun simctl create "Review $cname" "$dev" "$devruntime")" || { echo "Could not make a $dev Simulator; skipping $cname"; continue; }
   python3 - "$HOME/Library/Developer/CoreSimulator/Devices/$udid/data/Library/Preferences" "$bundle" <<'PY'
 import os, plistlib, sys
 folder, bundle = sys.argv[1], sys.argv[2]
