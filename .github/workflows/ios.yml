@@ -31,7 +31,7 @@ on:
         description: "check = unsigned test build; testflight = sign and upload; screenshots = App Store pictures"
         required: true
         type: choice
-        options: [check, testflight, screenshots, screenshots-upload, screenshots-upload-saved, ui-review]
+        options: [check, testflight, screenshots, screenshots-upload, screenshots-upload-saved, ui-review, probe]
         default: check
       version:
         description: "Version shown in TestFlight and on the App Store (blank = app.json's)"
@@ -43,6 +43,11 @@ on:
         required: false
         type: string
         default: ""
+      runner:
+        description: "Mac runner image (macos-latest, or xcode-27 for the iOS 27 SDK)"
+        required: false
+        type: string
+        default: "macos-latest"
   pull_request:
     paths:
       - ".github/workflows/ios.yml"
@@ -143,6 +148,23 @@ jobs:
           name: ios-build-logs
           path: ${{ runner.temp }}/ios/logs
           retention-days: 7
+
+  probe:
+    if: ${{ inputs.mode == 'probe' }}
+    runs-on: ${{ inputs.runner || 'macos-latest' }}
+    steps:
+      - name: What this runner has
+        run: |
+          sw_vers || true
+          ls -d /Applications/Xcode*.app || true
+          newest="$(ls -d /Applications/Xcode_*.app | grep -viE 'beta|candidate|_rc' | sort -V | tail -1)"
+          if [ -n "$newest" ]; then sudo xcode-select -s "$newest"; fi
+          xcodebuild -version
+          xcodebuild -showsdks | grep -i ios || true
+          xcrun simctl list runtimes
+          xcrun simctl list devicetypes | grep -iE 'ipad|duo|fold|resiz' || true
+          xcrun simctl ui 2>&1 | head -40 || true
+          xcrun simctl help 2>&1 | head -80 || true
 
   review:
     needs: privacy
