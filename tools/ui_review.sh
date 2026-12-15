@@ -68,14 +68,15 @@ mx=sorted([t for t in ts if re.search(r"iPhone-\d+-Pro-Max$",t)],key=lambda t:in
 print(small, mx[-1])')
 echo "runtime $runtime, small $small, big $big"
 # The biggest and smallest iPads, and a foldable iPhone if this Xcode has one.
-read -r ipad_big ipad_small duo < <(xcrun simctl list devicetypes -j | python3 -c '
+read -r ipad_big ipad_mid ipad_small duo < <(xcrun simctl list devicetypes -j | python3 -c '
 import json,re,sys
 ts=[t["identifier"] for t in json.load(sys.stdin)["devicetypes"]]
 pro=[t for t in ts if re.search(r"iPad-Pro-13",t)] or [t for t in ts if "iPad-Pro" in t]
+mid=[t for t in ts if re.search(r"iPad-Pro-11",t)] or [t for t in ts if "iPad-Air-11" in t] or pro
 mini=[t for t in ts if "iPad-mini" in t] or [t for t in ts if "iPad" in t]
 duo=[t for t in ts if re.search(r"duo|fold",t,re.I)]
-print(sorted(pro)[-1] if pro else "-", sorted(mini)[-1] if mini else "-", sorted(duo)[-1] if duo else "-")')
-echo "iPads $ipad_big $ipad_small, foldable $duo"
+print(sorted(pro)[-1] if pro else "-", sorted(mid)[-1] if mid else "-", sorted(mini)[-1] if mini else "-", sorted(duo)[-1] if duo else "-")')
+echo "iPads $ipad_big $ipad_mid $ipad_small, foldable $duo"
 
 links=(
   "nw-0|plainworth:///?y=0"
@@ -146,6 +147,8 @@ case "${REVIEW_DEVICES:-}" in
       "ipad13-landscape-dark|$ipad_big|dark|large|landscape"
       "ipad13-portrait-light|$ipad_big|light|large"
       "ipad13-landscape-light|$ipad_big|light|large|landscape"
+      "ipad11-portrait-dark|$ipad_mid|dark|large"
+      "ipad11-landscape-light|$ipad_mid|light|large|landscape"
       "ipadmini-portrait-dark|$ipad_small|dark|large"
       "ipadmini-landscape-light|$ipad_small|light|large|landscape"
     ) ;;
