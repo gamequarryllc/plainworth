@@ -7,6 +7,7 @@ import { Icon } from '@/components/icon';
 import { Row, Section } from '@/components/list';
 import { Screen } from '@/components/screen';
 import { Text } from '@/components/text';
+import { DEVICES } from '@/lib/device';
 import { notify } from '@/lib/dialogs';
 import { haptics } from '@/lib/haptics';
 import { LIFETIME_PRICE, PRO_FEATURES, type ProFeature } from '@/lib/pro';
@@ -34,7 +35,6 @@ function openFeature(feature: ProFeature) {
   else router.push(to);
 }
 
-const DEVICE = Platform.OS === 'android' ? 'phone' : 'iPhone';
 const ACCOUNT = Platform.OS === 'android' ? 'Google account' : 'Apple ID';
 
 /** The Plainworth Pro sheet: what Pro adds, the lifetime offer, and Restore Purchases. */
@@ -143,7 +143,7 @@ export default function ProScreen() {
             Lifetime Pro · {price}
           </Text>
           <Text variant="footnote" color="secondary" align="center" style={styles.offerText}>
-            Pay once and keep Pro for good, including everything added to it later. It comes back on any {DEVICE}{' '}
+            Pay once and keep Pro for good, including everything added to it later. It comes back on any {DEVICES}{' '}
             signed in to your {ACCOUNT}.
           </Text>
           <Button title={`Unlock Pro for ${price}`} onPress={buy} disabled={busy} style={styles.buy} />

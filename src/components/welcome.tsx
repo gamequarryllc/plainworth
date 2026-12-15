@@ -12,6 +12,7 @@ import { PagerColumn, usePagerWidth } from '@/components/pager-column';
 import { Text } from '@/components/text';
 import { TrendChart, TrendKey } from '@/components/trend-chart';
 import { GLANCE_SIZE, GlanceWidget } from '@/components/widget-preview';
+import { DEVICE } from '@/lib/device';
 import { currentMonthKey, formatMonth, MONTHS_SHORT, parseDateKey, shiftMonth, todayKey } from '@/lib/dates';
 import { haptics } from '@/lib/haptics';
 import { formatMoney, formatPercent } from '@/lib/money';
@@ -332,8 +333,8 @@ function Explore({ c, spendingOnly }: { c: Colors; spendingOnly: boolean }) {
     },
     {
       icon: 'lock.fill',
-      title: 'Stays on your iPhone',
-      text: 'No bank login and no sign-up. Nothing leaves your iPhone unless you turn on iCloud sync.',
+      title: `Stays on your ${DEVICE}`,
+      text: `No bank login and no sign-up. Nothing leaves your ${DEVICE} unless you turn on iCloud sync.`,
     },
   ];
   return (

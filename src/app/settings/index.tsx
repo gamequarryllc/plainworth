@@ -11,6 +11,7 @@ import { ProBadge } from '@/components/pro-badge';
 import { Screen } from '@/components/screen';
 import { Text } from '@/components/text';
 import { TimeField } from '@/components/time-field';
+import { DEVICE } from '@/lib/device';
 import { appBuild, appVersion } from '@/lib/app-version';
 import { authenticate, biometricLabel, canAuthenticate, systemAppLock } from '@/lib/auth';
 import { dayNumber, formatDate, todayKey } from '@/lib/dates';
@@ -38,7 +39,6 @@ import { useSync } from '@/store/sync';
 import { loadTestProfile, TEST_SETS } from '@/store/test-data';
 import { layout, type, useColors } from '@/theme';
 
-const DEVICE = Platform.OS === 'android' ? 'phone' : 'iPhone';
 // Set `extra.sourceCodeUrl` in app.json once the repository is public; until then the link and the sentence stay hidden.
 const SOURCE_CODE_URL = Constants.expoConfig?.extra?.sourceCodeUrl as string | undefined;
 

@@ -94,8 +94,10 @@ export const layout = {
    * stays this wide, centered, so lines and charts don't stretch across.
    */
   readable: 700,
-  /** Two columns of cards once the window is this wide (iPad landscape, wide windows). */
-  twoColumns: 1000,
+  /** Pages that allow it (Insights) put cards in two columns once the page is this wide (iPad landscape). */
+  twoColumns: 1100,
+  /** How wide a two-column page's content gets. */
+  readableWide: 1200,
   /** A navigation bar's height with a regular (not large) title: taller on iPad. */
   navBar: Platform.OS === 'ios' && Platform.isPad ? 50 : 44,
 };

@@ -9,6 +9,7 @@ import {
   TextInput,
   View,
   type HostInstance,
+  type LayoutChangeEvent,
   type ScrollViewInstance,
 } from 'react-native';
 import Animated, { LayoutAnimationConfig, useAnimatedRef, useAnimatedStyle, useAnimatedScrollHandler, useSharedValue, type AnimatedRef, type SharedValue } from 'react-native-reanimated';
@@ -24,6 +25,7 @@ import { HeaderActions, InlineHeaderButtons, type HeaderItem } from './header-ac
 import { isGroup, type MenuItem } from './header-actions.types';
 import { SampleStrip, useSampleGuard, useSamplePage } from './sample';
 import { Text } from './text';
+import { WideContext } from './wide';
 
 interface ScreenProps {
   title?: string;
@@ -45,6 +47,8 @@ interface ScreenProps {
    * title, which collapses by itself.
    */
   collapse?: boolean;
+  /** Cards may sit two across on a wide screen (wrap them in CardGrid). */
+  columns?: boolean;
 }
 
 const isWeb = Platform.OS === 'web';
@@ -59,7 +63,7 @@ export function useScrollLock() {
   return useContext(ScrollLock);
 }
 
-export function Screen({ title, large, left, right: rightItems, children, scroll = true, onRefresh, form, atEnd, collapse }: ScreenProps) {
+export function Screen({ title, large, left, right: rightItems, children, scroll = true, onRefresh, form, atEnd, collapse, columns }: ScreenProps) {
   const c = useColors();
   // A page opened from a sample page says so at the top, and its menus
   // (Edit, Add and the like) ask to start with real numbers instead.
@@ -72,6 +76,15 @@ export function Screen({ title, large, left, right: rightItems, children, scroll
     ? rightItems?.map((item) => (item.menu ? { ...item, menu: guardMenu(item.menu) } : item))
     : rightItems;
   const [refreshing, setRefreshing] = useState(false);
+  // The page's own width (a sheet on an iPad is narrower than the window).
+  const [pageWidth, setPageWidth] = useState(0);
+  const twoAcross = !!columns && pageWidth >= layout.twoColumns;
+  const wide = useMemo(
+    () => ({ wide: pageWidth > layout.readable, columns: twoAcross }),
+    [pageWidth, twoAcross],
+  );
+  const column = twoAcross ? styles.readableWide : styles.readable;
+  const onPageLayout = (e: LayoutChangeEvent) => setPageWidth(Math.round(e.nativeEvent.layout.width));
   const [locked, setLocked] = useState(false);
   const scrollRef = useAnimatedRef<Animated.ScrollView>();
   // Where the page rests: iOS can start content under the bar (resting scrolled
@@ -156,7 +169,7 @@ export function Screen({ title, large, left, right: rightItems, children, scroll
   // The browser preview has no native large titles, so draw one in the content.
   const inlineTitle = isWeb && large;
   return (
-    <>
+    <WideContext.Provider value={wide}>
       <Stack.Screen
         options={{
           ...(title != null ? { title } : null),
@@ -170,6 +183,7 @@ export function Screen({ title, large, left, right: rightItems, children, scroll
           <PageScrollContext.Provider value={pageScroll}>
           <Animated.ScrollView
             ref={scrollRef}
+            onLayout={onPageLayout}
             scrollEnabled={!locked}
             style={{ flex: 1, backgroundColor: c.background }}
             contentContainerStyle={styles.content}
@@ -184,7 +198,7 @@ export function Screen({ title, large, left, right: rightItems, children, scroll
             keyboardDismissMode="interactive"
             keyboardShouldPersistTaps="handled"
             refreshControl={onRefresh ? <RefreshControl refreshing={refreshing} onRefresh={refresh} /> : undefined}>
-            <View ref={contentRef} collapsable={false} onLayout={measureRest} style={styles.readable}>
+            <View ref={contentRef} collapsable={false} onLayout={measureRest} style={column}>
               {/* Rows added or removed later slide and fade in place; the first draw just appears. */}
               <LayoutAnimationConfig skipEntering>
                 {inlineTitle ? <LargeTitle title={title ?? ''} left={left} right={right} /> : null}
@@ -199,14 +213,14 @@ export function Screen({ title, large, left, right: rightItems, children, scroll
           </CollapseContext.Provider>
         </ScrollLock.Provider>
       ) : (
-        <View style={{ flex: 1, backgroundColor: c.background }}>
-          <View style={[styles.readable, { flex: 1 }]}>
+        <View style={{ flex: 1, backgroundColor: c.background }} onLayout={onPageLayout}>
+          <View style={[column, { flex: 1 }]}>
             {sample ? <SampleStrip /> : null}
             {children}
           </View>
         </View>
       )}
-    </>
+    </WideContext.Provider>
   );
 }
 
@@ -322,6 +336,11 @@ const styles = StyleSheet.create({
   readable: {
     width: '100%',
     maxWidth: layout.readable,
+    alignSelf: 'center',
+  },
+  readableWide: {
+    width: '100%',
+    maxWidth: layout.readableWide,
     alignSelf: 'center',
   },
   largeTitle: {

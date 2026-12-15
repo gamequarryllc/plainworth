@@ -4,6 +4,7 @@ import { Switch } from 'react-native';
 import { Row, Section } from '@/components/list';
 import { ProBadge } from '@/components/pro-badge';
 import { Screen } from '@/components/screen';
+import { DEVICE } from '@/lib/device';
 import { dateKey, formatDate, formatTime } from '@/lib/dates';
 import { choose, confirm, notify } from '@/lib/dialogs';
 import { haptics } from '@/lib/haptics';
@@ -88,8 +89,8 @@ export default function SyncScreen() {
             : '';
         const i = await choose({
           title: 'Which data do you want to keep?',
-          message: `iCloud has ${contents(...seen.both.map((b) => b.cloud.data))}${where}, last changed ${formatDate(dateKey(new Date(changedAt)))}. This iPhone has ${contents(...seen.both.map((b) => b.local))}.\n\nThe other one is replaced on all your devices. A copy of it stays on this iPhone in case you change your mind.`,
-          options: [{ label: 'Keep iCloud’s Data' }, { label: 'Keep This iPhone’s Data' }],
+          message: `iCloud has ${contents(...seen.both.map((b) => b.cloud.data))}${where}, last changed ${formatDate(dateKey(new Date(changedAt)))}. This ${DEVICE} has ${contents(...seen.both.map((b) => b.local))}.\n\nThe other one is replaced on all your devices. A copy of it stays on this ${DEVICE} in case you change your mind.`,
+          options: [{ label: 'Keep iCloud’s Data' }, { label: `Keep This ${DEVICE}’s Data` }],
         });
         if (i == null) return;
         keep = i === 0 ? 'icloud' : 'device';
@@ -118,15 +119,15 @@ export default function SyncScreen() {
     const i = await choose({
       title: 'Turn off sync?',
       message:
-        'Your data stays on this iPhone either way. You can also delete it from iCloud, which turns sync off on your other devices too. They keep what they have.',
-      options: [{ label: 'Turn Off on This iPhone' }, { label: 'Turn Off and Delete from iCloud', destructive: true }],
+        'Your data stays on this ${DEVICE} either way. You can also delete it from iCloud, which turns sync off on your other devices too. They keep what they have.',
+      options: [{ label: `Turn Off on This ${DEVICE}` }, { label: 'Turn Off and Delete from iCloud', destructive: true }],
     });
     if (i == null) return;
     setWorking(true);
     try {
       await turnOffSync(i === 1);
       if (i === 1)
-        notify('Deleted from iCloud', 'Your data is now only on this iPhone and any other device that had it.');
+        notify('Deleted from iCloud', 'Your data is now only on this ${DEVICE} and any other device that had it.');
     } catch (e) {
       console.warn('Could not delete from iCloud', e);
       notify(
@@ -140,7 +141,7 @@ export default function SyncScreen() {
 
   const bringBack = async () => {
     if (!replaced) return;
-    const whose = replaced.from === 'icloud' ? 'what was in iCloud' : 'what was on this iPhone';
+    const whose = replaced.from === 'icloud' ? 'what was in iCloud' : 'what was on this ${DEVICE}';
     const ok = await confirm({
       title: 'Bring back the replaced data?',
       message: `This swaps in ${whose} on ${formatDate(dateKey(new Date(replaced.at)))}${on ? ', on all your devices' : ''}. What you see now is kept here instead, so you can swap back.`,
@@ -153,20 +154,20 @@ export default function SyncScreen() {
 
   const statusLine = !on
     ? stoppedElsewhere
-      ? 'Sync was turned off from another device, and your data was deleted from iCloud. Everything is still on this iPhone.'
-      : 'Off. Your data is only on this iPhone. Turn this on to keep the same data on your other devices through your own private iCloud. Plainworth has no servers, so only you can read it.'
+      ? 'Sync was turned off from another device, and your data was deleted from iCloud. Everything is still on this ${DEVICE}.'
+      : 'Off. Your data is only on this ${DEVICE}. Turn this on to keep the same data on your other devices through your own private iCloud. Plainworth has no servers, so only you can read it.'
     : problem === 'no-icloud'
       ? 'Not syncing. Sign in to iCloud and turn on iCloud Drive in the Settings app.'
       : problem === 'update-needed'
-        ? 'Not syncing. Another device has a newer Plainworth. Update the app on this iPhone to carry on.'
+        ? 'Not syncing. Another device has a newer Plainworth. Update the app on this ${DEVICE} to carry on.'
         : problem === 'not-set-up'
-          ? 'Not syncing. This version of Plainworth wasn’t set up for iCloud. Your data is safe on this iPhone.'
+          ? 'Not syncing. This version of Plainworth wasn’t set up for iCloud. Your data is safe on this ${DEVICE}.'
           : problem === 'error'
             ? `Couldn’t reach iCloud just now. Plainworth will keep trying.${detail ? ` (${detail})` : ''}`
             : busy && !lastSynced
               ? 'Syncing…'
               : lastSynced
-                ? `Synced ${ago(lastSynced, now)}${now - lastSynced < 60_000 ? '' : ` (${formatTime(lastSynced)})`}. Changes are saved on this iPhone first, then sent to your private iCloud.`
+                ? `Synced ${ago(lastSynced, now)}${now - lastSynced < 60_000 ? '' : ` (${formatTime(lastSynced)})`}. Changes are saved on this ${DEVICE} first, then sent to your private iCloud.`
                 : 'On.';
 
   return (
@@ -205,7 +206,7 @@ export default function SyncScreen() {
 
       {replaced ? (
         <Section
-          footer={`Sync replaced ${replaced.from === 'icloud' ? 'what was in iCloud' : 'what was on this iPhone'} on ${formatDate(dateKey(new Date(replaced.at)))}. A copy is kept here in case you want it back.`}
+          footer={`Sync replaced ${replaced.from === 'icloud' ? 'what was in iCloud' : 'what was on this ${DEVICE}'} on ${formatDate(dateKey(new Date(replaced.at)))}. A copy is kept here in case you want it back.`}
         >
           <Row
             title="Bring Back Replaced Data"

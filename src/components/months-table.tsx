@@ -6,6 +6,7 @@ import { layout, useColors } from '@/theme';
 
 import { Icon } from './icon';
 import { Text } from './text';
+import { useCardShape } from './wide';
 
 export interface TableCell {
   text: string;
@@ -49,6 +50,7 @@ export function MonthsTable({
 }) {
   const c = useColors();
   const [width, onWidth] = useWidth();
+  const shape = useCardShape();
   // Columns narrow on small phones so the names still fit.
   const fit = Math.floor((width - 2 * layout.margin - CHEVRON - NAME_MIN) / Math.max(1, columns.length));
   // Each column's width includes the gap on its left; the amount fits in what's left.
@@ -73,7 +75,7 @@ export function MonthsTable({
         ))}
         <View style={{ width: CHEVRON }} />
       </View>
-      <View style={[styles.card, { backgroundColor: c.card, borderColor: c.separator }]}>
+      <View style={[styles.card, { backgroundColor: c.card, borderColor: c.separator }, shape]}>
         {[...rows, ...(total ? [total] : [])].map((row, i) => {
           const isTotal = row === total;
           const content = (
