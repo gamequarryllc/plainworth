@@ -229,7 +229,7 @@ jobs:
           BRANCH: ${{ github.ref_name }}
         run: |
           set -euo pipefail
-          rm -rf ui-review && mkdir -p ui-review
+          mkdir -p ui-review
           [ -d "$RUNNER_TEMP/review" ] || exit 0
           for d in "$RUNNER_TEMP"/review/*/; do
             n="$(basename "$d")"; mkdir -p "ui-review/$n"
@@ -240,6 +240,8 @@ jobs:
           done
           git config user.name "Game Quarry LLC"
           git config user.email gamequarryllc@protonmail.com
+          # The build touches package files; keep only the pictures.
+          git checkout -q -- package.json package-lock.json 2>/dev/null || true
           git add ui-review
           git commit -q -m "Layout review pictures (not for release)"
           for i in 1 2 3 4; do

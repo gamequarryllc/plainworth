@@ -140,6 +140,13 @@ configs=(
 if [ -n "${REVIEW_ONLY:-}" ]; then
   configs=("se-dark|$small|dark|large" "se-light|$small|light|large" "max-dark|$big|dark|large")
 fi
+if [ -n "${REVIEW_DEVICES:-}" ] && [ -z "${REVIEW_ONLY:-}" ]; then
+  # The big screens: each page once or twice, which is what the layout check needs.
+  keep="nw-0 nw-1 sp-0 sp-1 in-nw-0 in-nw-450 in-nw-900 in-nw-1350 in-nw-1800 in-sp-0 in-sp-450 in-sp-900 settings-0 goal fund welcome-0 welcome-4 whats-new-0 share export"
+  kept=()
+  for l in "${links[@]}"; do [[ " $keep " == *" ${l%%|*} "* ]] && kept+=("$l"); done
+  links=("${kept[@]}")
+fi
 if [ -n "${REVIEW_DEVICES:-}" ]; then
   configs=()
   IFS=',' read -r -a kinds <<< "$REVIEW_DEVICES"
@@ -147,7 +154,6 @@ if [ -n "${REVIEW_DEVICES:-}" ]; then
     case "$(echo "$kind" | xargs)" in
       ipad)
         configs+=(
-          "ipad13-portrait-dark|$ipad_big|dark|large"
           "ipad13-landscape-dark|$ipad_big|dark|large|landscape"
           "ipad13-portrait-light|$ipad_big|light|large"
           "ipad13-landscape-light|$ipad_big|light|large|landscape"
@@ -167,12 +173,18 @@ fi
 # Turns the Simulator on its side through the Simulator app's Device menu
 # (simctl can't rotate). The runner's session allows UI scripting.
 rotate() {
-  local udid="$1"
-  open -a Simulator --args -CurrentDeviceUDID "$udid"
-  sleep 10
-  osascript -e 'tell application "Simulator" to activate' || true
+  local udid="$1" dir app name
+  dir="$(xcode-select -p)/Applications"
+  ls "$dir" || true
+  app="$(ls -d "$dir"/Simulator.app "$dir"/*Device*Hub*.app 2>/dev/null | head -1)"
+  [ -n "$app" ] || { echo "No Simulator app found to rotate with"; return 0; }
+  name="$(basename "$app" .app)"
+  echo "rotating with $name"
+  open -a "$app" --args -CurrentDeviceUDID "$udid" || true
+  sleep 12
+  osascript -e "tell application \"$app\" to activate" || true
   sleep 1
-  osascript -e 'tell application "System Events" to tell process "Simulator" to click menu item "Rotate Left" of menu "Device" of menu bar 1' \
+  osascript -e "tell application \"System Events\" to tell process \"$name\" to click menu item \"Rotate Left\" of menu \"Device\" of menu bar 1" \
     || osascript -e 'tell application "System Events" to key code 123 using command down' \
     || echo "Could not rotate"
   sleep 4
@@ -217,7 +229,7 @@ PY
   # Which way the pictures came out, for the log.
   first="$(ls "$OUT/$cname"/*.png 2>/dev/null | head -1)"
   [ -n "$first" ] && sips -g pixelWidth -g pixelHeight "$first" | tail -2 | tr '\n' ' ' && echo
-  if [ "${turn:-}" = landscape ]; then osascript -e 'tell application "Simulator" to quit' || true; sleep 3; fi
+  if [ "${turn:-}" = landscape ]; then killall Simulator "Device Hub" > /dev/null 2>&1 || true; sleep 3; fi
   xcrun simctl shutdown "$udid" > /dev/null 2>&1 || true
   xcrun simctl delete "$udid" > /dev/null 2>&1 || true
 done
