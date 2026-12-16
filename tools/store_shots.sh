@@ -98,7 +98,7 @@ if [ "${STORE_DEVICE:-}" = ipad ]; then
   shots=(
     "01-net-worth|plainworth:///"
     "09-monthly-change|plainworth:///insights?shot=networth"
-    "12-debt-free|plainworth:///insights?shot=networth&y=760"
+    "12-debt-free|plainworth:///insights?shot=networth&y=560"
     "07-distribution-over-time|plainworth:///insights?shot=distribution"
     "02-spending-year|plainworth:///spending"
     "04-spending-by-category|plainworth:///insights?shot=spending&y=280"
