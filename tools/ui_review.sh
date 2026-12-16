@@ -163,7 +163,7 @@ if [ -n "${REVIEW_DEVICES:-}" ]; then
         ) ;;
       duo)
         if [ "$duo" = "-" ]; then echo "This Xcode has no foldable iPhone Simulator" >&2
-        else configs+=("duo-dark|$duo|dark|large" "duo-light|$duo|light|large" "duo-landscape-dark|$duo|dark|large|landscape"); fi ;;
+        else configs+=("duo-dark|$duo|dark|large" "duo-light|$duo|light|large"); fi ;;
       ipad-landscape)
         configs+=(
           "ipad13-landscape-dark|$ipad_big|dark|large|landscape"
@@ -238,10 +238,21 @@ PY
     file="${l%%|*}"; link="${l#*|}"
     limit 60 xcrun simctl openurl "$udid" "$link" || echo "openurl $file failed"
     sleep 3
-    # A foldable has two screens: take the inner (unfolded) one when there's a choice.
-    xcrun simctl io "$udid" screenshot --type=png "$OUT/$cname/$file.png" > "$WORK/shot.log" 2>&1 \
-      || xcrun simctl io "$udid" screenshot --type=png --display=internal "$OUT/$cname/$file.png" >> "$WORK/shot.log" 2>&1 \
-      || { echo "screenshot $file failed:"; head -5 "$WORK/shot.log"; }
+    # A foldable has two screens: the big inner one is the picture, the outer
+    # one is kept next to it as name-outer.
+    if ! xcrun simctl io "$udid" screenshot --type=png "$OUT/$cname/$file.png" > "$WORK/shot.log" 2>&1; then
+      read -r inner outer < <(python3 -c '
+import re,sys
+ds=[(int(n),int(w)*int(h)) for n,w,h in re.findall(r"--display=(\d+).*?(\d+)x(\d+)",open(sys.argv[1]).read())]
+ds.sort(key=lambda d:-d[1])
+print(ds[0][0] if ds else "", ds[1][0] if len(ds)>1 else "")' "$WORK/shot.log")
+      if [ -n "$inner" ]; then
+        xcrun simctl io "$udid" screenshot --type=png --display="$inner" "$OUT/$cname/$file.png" > /dev/null 2>&1 || echo "screenshot $file failed"
+        [ -n "$outer" ] && { xcrun simctl io "$udid" screenshot --type=png --display="$outer" "$OUT/$cname/$file-outer.png" > /dev/null 2>&1 || true; }
+      else
+        echo "screenshot $file failed:"; head -5 "$WORK/shot.log"
+      fi
+    fi
   done
   # Which way the pictures came out, for the log.
   first="$(ls "$OUT/$cname"/*.png 2>/dev/null | head -1)"
