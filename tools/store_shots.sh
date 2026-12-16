@@ -51,18 +51,25 @@ quiet "$logs/build.log" xcodebuild -workspace "$workspace" -scheme "$name" -conf
 built="$WORK/dd/Build/Products/Release-iphonesimulator/$name.app"
 [ -s "$built/main.jsbundle" ] || { echo "No JavaScript bundle in the app" >&2; exit 1; }
 
-say "Boot a 6.9-inch iPhone"
+say "Boot the Simulator (${STORE_DEVICE:-iphone})"
 # The newest "Pro Max" the runner has: 1320 x 2868 pixels, the size App Store Connect asks for.
 runtime="$(xcrun simctl list runtimes available -j | python3 -c '
 import json,sys
 rs=[r for r in json.load(sys.stdin)["runtimes"] if r.get("platform","iOS")=="iOS" and r["isAvailable"]]
 rs.sort(key=lambda r:[int(x) for x in r["version"].split(".")])
 print(rs[-1]["identifier"])')"
+# STORE_DEVICE=ipad: the newest 13-inch iPad Pro instead (2064 x 2752, App Store Connect's 13-inch iPad size).
 devtype="$(xcrun simctl list devicetypes -j | python3 -c '
 import json,re,sys
-ts=[t for t in json.load(sys.stdin)["devicetypes"] if re.fullmatch(r"iPhone \d+ Pro Max",t["name"])]
-ts.sort(key=lambda t:int(re.findall(r"\d+",t["name"])[0]))
-print(ts[-1]["identifier"])')"
+want=sys.argv[1]
+ts=json.load(sys.stdin)["devicetypes"]
+if want=="ipad":
+    ts=[t for t in ts if re.match(r"iPad Pro 13-inch",t["name"])]
+    ts.sort(key=lambda t:t["name"])
+else:
+    ts=[t for t in ts if re.fullmatch(r"iPhone \d+ Pro Max",t["name"])]
+    ts.sort(key=lambda t:int(re.findall(r"\d+",t["name"])[0]))
+print(ts[-1]["identifier"])' "${STORE_DEVICE:-iphone}")"
 echo "runtime $runtime, device $devtype"
 udid="$(xcrun simctl create "Plainworth shots" "$devtype" "$runtime")"
 trap 'xcrun simctl shutdown "$udid" >/dev/null 2>&1 || true; xcrun simctl delete "$udid" >/dev/null 2>&1 || true' EXIT
@@ -86,15 +93,29 @@ xcrun simctl launch "$udid" "$bundle" > /dev/null
 sleep 12
 
 # file, link. Taken in an order where each link moves forward from the screen before.
+if [ "${STORE_DEVICE:-}" = ipad ]; then
+  # An iPad shows more of each page, so fewer pictures cover it.
+  shots=(
+    "01-net-worth|plainworth:///"
+    "09-monthly-change|plainworth:///insights?shot=networth"
+    "12-debt-free|plainworth:///insights?shot=networth&y=560"
+    "07-distribution-over-time|plainworth:///insights?shot=distribution"
+    "02-spending-year|plainworth:///spending"
+    "04-spending-by-category|plainworth:///insights?shot=spending&y=280"
+    "06-emergency-fund|plainworth:///insights?shot=fund"
+  )
+else
 shots=(
   "01-net-worth|plainworth:///"
   "02-spending-year|plainworth:///spending"
-  "03-where-youre-headed|plainworth:///insights?shot=networth"
+  "09-monthly-change|plainworth:///insights?shot=networth"
+  "12-debt-free|plainworth:///insights?shot=networth&y=620"
+  "10-milestones|plainworth:///insights?shot=networth&y=980"
   "07-distribution-over-time|plainworth:///insights?shot=distribution"
   "06-emergency-fund|plainworth:///insights?shot=fund"
-  "04-spending-by-category|plainworth:///insights?shot=spending&y=400"
-  "05-debt-payoff-order|plainworth:///?shot=debts"
+  "04-spending-by-category|plainworth:///insights?shot=spending&y=230"
 )
+fi
 for s in "${shots[@]}"; do
   file="${s%%|*}"; link="${s#*|}"
   xcrun simctl openurl "$udid" "$link"
