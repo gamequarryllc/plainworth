@@ -341,7 +341,7 @@ jobs:
           git checkout -q -- package.json package-lock.json 2>/dev/null || true
           git add -A store
           if git diff --cached --quiet; then echo "Screenshots unchanged"; exit 0; fi
-          git stash -q -u || true
+          git stash -q -u --keep-index || true
           git commit -q -m "Update the App Store screenshots"
           for i in 1 2 3 4; do
             git pull -q --rebase "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "$BRANCH" || true
