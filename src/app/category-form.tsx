@@ -8,10 +8,11 @@ import { Segmented } from '@/components/segmented';
 import { confirm, notify } from '@/lib/dialogs';
 import type { CategoryKind } from '@/lib/types';
 import { useStore } from '@/store';
-import { type, useColors } from '@/theme';
+import { type, useColors, useInputZoom } from '@/theme';
 
 /** Add (?kind=) or edit (?id=) a net worth category. */
 export default function CategoryFormScreen() {
+  const inputZoom = useInputZoom();
   const params = useLocalSearchParams<{ id?: string; kind?: CategoryKind }>();
   const c = useColors();
   const existing = useStore((s) => s.nwCategories.find((x) => x.id === params.id));
@@ -66,7 +67,7 @@ export default function CategoryFormScreen() {
               placeholder="Category name"
               placeholderTextColor={c.tertiary}
               autoFocus={!existing}
-              style={[styles.input, { color: c.text }]}
+              style={[[styles.input, { color: c.text }], inputZoom]}
             />
           }
         />

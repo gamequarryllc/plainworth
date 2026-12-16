@@ -18,7 +18,7 @@ import { useStore } from '@/store';
 import { useCategoryPick } from '@/store/category-pick';
 import { offerReminder } from '@/store/reminder-offer';
 import { loadSpotPrice, useSpotPrice } from '@/store/spot';
-import { type, useColors } from '@/theme';
+import { type, useColors, useInputZoom } from '@/theme';
 
 /** The default Precious Metals category, or one the user named for metals. */
 function isMetalsCategory(category: { id: string; name: string } | undefined): boolean {
@@ -28,6 +28,7 @@ function isMetalsCategory(category: { id: string; name: string } | undefined): b
 
 /** Add a new account (?categoryId= to preselect) or edit one (?id=). */
 export default function AccountFormScreen() {
+  const inputZoom = useInputZoom();
   const params = useLocalSearchParams<{ id?: string; categoryId?: string }>();
   const c = useColors();
   const money = useMoney();
@@ -193,7 +194,7 @@ export default function AccountFormScreen() {
               placeholderTextColor={c.tertiary}
               autoFocus={isNew}
               returnKeyType="done"
-              style={input}
+              style={[input, inputZoom]}
             />
           }
         />
@@ -220,7 +221,7 @@ export default function AccountFormScreen() {
                   placeholderTextColor={c.tertiary}
                   keyboardType="decimal-pad"
                   accessibilityLabel="Quantity"
-                  style={numeric}
+                  style={[numeric, inputZoom]}
                 />
               }
             />
@@ -236,7 +237,7 @@ export default function AccountFormScreen() {
                   placeholderTextColor={c.tertiary}
                   keyboardType="decimal-pad"
                   accessibilityLabel="Price per unit"
-                  style={numeric}
+                  style={[numeric, inputZoom]}
                 />
               }
             />
@@ -251,7 +252,7 @@ export default function AccountFormScreen() {
                   placeholder="0.00"
                   placeholderTextColor={c.tertiary}
                   keyboardType="decimal-pad"
-                  style={numeric}
+                  style={[numeric, inputZoom]}
                 />
               }
             />
@@ -275,7 +276,7 @@ export default function AccountFormScreen() {
                   placeholderTextColor={c.tertiary}
                   keyboardType="decimal-pad"
                   accessibilityLabel="Interest rate"
-                  style={[numeric, styles.rateInput]}
+                  style={[[numeric, styles.rateInput], inputZoom]}
                 />
                 <Text color={apr ? 'secondary' : 'tertiary'}>%</Text>
               </View>
@@ -321,7 +322,7 @@ export default function AccountFormScreen() {
                   placeholder="oz"
                   placeholderTextColor={c.tertiary}
                   autoCapitalize="none"
-                  style={numeric}
+                  style={[numeric, inputZoom]}
                 />
               }
             />

@@ -10,10 +10,11 @@ import { confirm } from '@/lib/dialogs';
 import { GROUPS } from '@/lib/spending';
 import type { SpendGroup } from '@/lib/types';
 import { useStore } from '@/store';
-import { type, useColors } from '@/theme';
+import { type, useColors, useInputZoom } from '@/theme';
 
 /** Add (?group=) or edit (?id=) a spending category. */
 export default function SpendCategoryFormScreen() {
+  const inputZoom = useInputZoom();
   const params = useLocalSearchParams<{ id?: string; group?: SpendGroup }>();
   const c = useColors();
   const existing = useStore((s) => s.spendCategories.find((x) => x.id === params.id));
@@ -96,7 +97,7 @@ export default function SpendCategoryFormScreen() {
               placeholder="Category name"
               placeholderTextColor={c.tertiary}
               autoFocus={!existing}
-              style={[styles.input, { color: c.text }]}
+              style={[[styles.input, { color: c.text }], inputZoom]}
             />
           }
         />

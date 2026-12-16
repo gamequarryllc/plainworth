@@ -24,7 +24,7 @@ import type { SpendCategory } from '@/lib/types';
 import { useStore } from '@/store';
 import { useProfiles } from '@/store/profile-list';
 import { undoImport, useLastImport } from '@/store/statement-import';
-import { type, useColors } from '@/theme';
+import { type, useColors, useInputZoom } from '@/theme';
 
 const EMPTY = {};
 
@@ -36,6 +36,7 @@ function keptLine(t: MonthTotals, money: ReturnType<typeof useMoney>): string {
 }
 
 export default function MonthScreen() {
+  const inputZoom = useInputZoom();
   const params = useLocalSearchParams<{ month: string; mine?: string }>();
   // The sample's months can be looked through, not changed: each amount asks
   // to start with real numbers instead, and the buttons that change things go.
@@ -263,7 +264,7 @@ export default function MonthScreen() {
               placeholder="Anything worth remembering about this month"
               placeholderTextColor={c.tertiary}
               multiline
-              style={[styles.note, { color: c.text }]}
+              style={[[styles.note, { color: c.text }], inputZoom]}
             />
           }
         />

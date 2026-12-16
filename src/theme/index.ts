@@ -1,4 +1,4 @@
-import { Platform, useColorScheme } from 'react-native';
+import { Platform, useColorScheme, useWindowDimensions } from 'react-native';
 
 /**
  * Colors follow Apple's system palette so the app sits naturally next to
@@ -101,3 +101,20 @@ export const layout = {
   /** A navigation bar's height with a regular (not large) title: taller on iPad. */
   navBar: Platform.OS === 'ios' && Platform.isPad ? 50 : 44,
 };
+
+/** How much bigger text and columns get on a big screen (iPad, unfolded phone). */
+export const BIG_SCREEN_ZOOM = 1.2;
+
+/**
+ * 1 on a phone. On a big screen (a window at least this wide) the app's text,
+ * columns and controls grow by BIG_SCREEN_ZOOM, so an iPad doesn't look like a
+ * zoomed-out iPhone.
+ */
+export function useZoom(): number {
+  return useWindowDimensions().width >= 700 ? BIG_SCREEN_ZOOM : 1;
+}
+
+/** A text field's type size, grown on a big screen like the rest of the text. */
+export function useInputZoom() {
+  return { fontSize: type.body.fontSize * useZoom() };
+}

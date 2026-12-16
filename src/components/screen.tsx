@@ -18,7 +18,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { HeaderHeightContext } from 'expo-router/react-navigation';
 
 import { STORE_SHOTS } from '@/lib/store-shots';
-import { layout, useColors } from '@/theme';
+import { layout, useColors, useZoom } from '@/theme';
 
 import { CollapseContext, PageScrollContext, type Collapse, type PageScroll } from './collapse';
 import { HeaderActions, InlineHeaderButtons, type HeaderItem } from './header-actions';
@@ -83,11 +83,13 @@ export function Screen({ title, large, left, right: rightItems, children, scroll
   // The page's own width (a sheet on an iPad is narrower than the window).
   const [pageWidth, setPageWidth] = useState(0);
   const twoAcross = !!columns && pageWidth >= layout.twoColumns;
+  const zoom = useZoom();
   const wide = useMemo(
-    () => ({ wide: pageWidth > layout.readable, columns: twoAcross }),
-    [pageWidth, twoAcross],
+    () => ({ wide: pageWidth > layout.readable * zoom, columns: twoAcross }),
+    [pageWidth, twoAcross, zoom],
   );
-  const column = twoAcross ? styles.readableWide : styles.readable;
+  // The column grows with the text on a big screen, so lines keep the same length.
+  const column = [twoAcross ? styles.readableWide : styles.readable, { maxWidth: (twoAcross ? layout.readableWide : layout.readable) * zoom }];
   const onPageLayout = (e: LayoutChangeEvent) => setPageWidth(Math.round(e.nativeEvent.layout.width));
   const [locked, setLocked] = useState(false);
   const scrollRef = useAnimatedRef<Animated.ScrollView>();

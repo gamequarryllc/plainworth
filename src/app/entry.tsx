@@ -12,10 +12,11 @@ import { confirm } from '@/lib/dialogs';
 import { centsToInput, formatSignedTyping, formatTyping, parseAmount, parseNumber } from '@/lib/money';
 import { compareSnapshots } from '@/lib/networth';
 import { useStore } from '@/store';
-import { type, useColors } from '@/theme';
+import { type, useColors, useInputZoom } from '@/theme';
 
 /** Edit or delete a single balance entry. */
 export default function EntryScreen() {
+  const inputZoom = useInputZoom();
   const { id } = useLocalSearchParams<{ id: string }>();
   const c = useColors();
   const money = useMoney();
@@ -107,7 +108,7 @@ export default function EntryScreen() {
                 onChangeText={(t) => setQty(formatTyping(t, 6))}
                 keyboardType="decimal-pad"
                 accessibilityLabel="Quantity"
-                style={numeric}
+                style={[numeric, inputZoom]}
               />
             }
           />
@@ -121,7 +122,7 @@ export default function EntryScreen() {
                 onChangeText={(t) => setPrice(formatTyping(t))}
                 keyboardType="decimal-pad"
                 accessibilityLabel="Price per unit"
-                style={numeric}
+                style={[numeric, inputZoom]}
               />
             }
           />
@@ -135,7 +136,7 @@ export default function EntryScreen() {
                 onChangeText={(t) => setText(snap.value < 0 ? formatSignedTyping(t) : formatTyping(t))}
                 keyboardType="decimal-pad"
                 accessibilityLabel="Balance"
-                style={numeric}
+                style={[numeric, inputZoom]}
               />
             }
           />
@@ -148,7 +149,7 @@ export default function EntryScreen() {
               onChangeText={setNote}
               placeholder="Note (optional)"
               placeholderTextColor={c.tertiary}
-              style={[styles.note, { color: c.text }]}
+              style={[[styles.note, { color: c.text }], inputZoom]}
             />
           }
         />

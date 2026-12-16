@@ -3,7 +3,7 @@ import { StyleSheet, TextInput, type StyleProp, type TextInputInstance, type Tex
 
 import { centsToInput, formatSignedTyping, formatTyping, parseAmount } from '@/lib/money';
 import { useMoney } from '@/hooks/use-money';
-import { type, useColors } from '@/theme';
+import { type, useColors, useInputZoom } from '@/theme';
 
 interface Props {
   value: number | null | undefined;
@@ -36,6 +36,7 @@ export function AmountInput({
   onBlur,
   accessibilityLabel,
 }: Props) {
+  const inputZoom = useInputZoom();
   const c = useColors();
   const money = useMoney();
   const [text, setText] = useState<string | null>(null);
@@ -65,7 +66,7 @@ export function AmountInput({
         setText(null);
         onBlur?.();
       }}
-      style={[styles.input, { color: c.text }, style]}
+      style={[[styles.input, { color: c.text }, style], inputZoom]}
     />
   );
 }

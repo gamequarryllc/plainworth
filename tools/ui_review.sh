@@ -165,6 +165,11 @@ if [ -n "${REVIEW_DEVICES:-}" ]; then
       duo)
         if [ "$duo" = "-" ]; then echo "This Xcode has no foldable iPhone Simulator" >&2
         else configs+=("duo-dark|$duo|dark|large" "duo-light|$duo|light|large"); fi ;;
+      ipad13)
+        configs+=(
+          "ipad13-portrait-dark|$ipad_big|dark|large"
+          "ipad13-landscape-light|$ipad_big|light|large|landscape"
+        ) ;;
       ipad-landscape)
         configs+=(
           "ipad13-landscape-dark|$ipad_big|dark|large|landscape"

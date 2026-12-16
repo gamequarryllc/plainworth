@@ -4,7 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { SFSymbol } from 'sf-symbols-typescript';
 
 import { useSections } from '@/store/sections';
-import { useColors } from '@/theme';
+import { useColors, useZoom } from '@/theme';
 
 import { Icon } from './icon';
 
@@ -32,7 +32,8 @@ export default function AppTabs() {
   const visible = [shown.networth, shown.spending, shown.insights].filter(Boolean).length;
   // On a wide screen (iPad, unfolded phone) the buttons stay close together in
   // the middle, as on iPhone, instead of spreading to the far edges.
-  const side = Math.max(0, (useWindowDimensions().width - TABS_MAX) / 2);
+  const zoom = useZoom();
+  const side = Math.max(0, (useWindowDimensions().width - TABS_MAX * zoom) / 2);
 
   return (
     <Tabs
@@ -43,7 +44,7 @@ export default function AppTabs() {
         tabBarInactiveTintColor: c.secondary,
         tabBarLabelPosition: 'below-icon',
         tabBarAllowFontScaling: false,
-        tabBarLabelStyle: styles.label,
+        tabBarLabelStyle: [styles.label, { fontSize: 12 * zoom }],
         tabBarStyle:
           visible < 2
             ? { display: 'none' }

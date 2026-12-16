@@ -32,7 +32,7 @@ import { netWorthHistory, netWorthPace, shift } from '@/lib/trends';
 import type { NetWorthGoal, Outlook } from '@/lib/types';
 import { useStore } from '@/store';
 import { defaultOutlook } from '@/store/defaults';
-import { type, useColors } from '@/theme';
+import { type, useColors, useInputZoom } from '@/theme';
 
 type When = 'none' | 'year' | 'age';
 const WHEN: { value: When; label: string }[] = [
@@ -290,6 +290,7 @@ function NumberInput({
   placeholder: string;
   digits?: number;
 }) {
+  const inputZoom = useInputZoom();
   const c = useColors();
   return (
     <TextInput
@@ -299,7 +300,7 @@ function NumberInput({
       placeholderTextColor={c.tertiary}
       keyboardType="number-pad"
       maxLength={digits}
-      style={[styles.number, { color: c.text }]}
+      style={[[styles.number, { color: c.text }], inputZoom]}
     />
   );
 }
