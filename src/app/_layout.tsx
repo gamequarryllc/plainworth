@@ -8,6 +8,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { configureReanimatedLogger, ReanimatedLogLevel } from 'react-native-reanimated';
 
 import { LockGate } from '@/components/lock-gate';
+import { ShotInsets } from '@/components/shot-insets';
 import { FirstOpen } from '@/components/welcome';
 import { WhatsNew } from '@/components/whats-new';
 import { useStackOptions } from '@/components/stack-options';
@@ -115,6 +116,7 @@ export default function RootLayout() {
         <FirstOpen />
         <WhatsNew />
         <LockGate />
+        <ShotInsets />
         <StatusBar style="auto" />
       </ThemeProvider>
     </GestureHandlerRootView>

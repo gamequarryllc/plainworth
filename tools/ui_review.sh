@@ -114,6 +114,7 @@ links+=(
   "whats-new-free-5|plainworth:///whats-new-preview?page=5&free=1"
   "share|plainworth:///share"
   "export|plainworth:///export"
+  "insets|plainworth:///?insets=1"
 )
 
 if [ -n "${REVIEW_ONLY:-}" ]; then
@@ -142,7 +143,7 @@ if [ -n "${REVIEW_ONLY:-}" ]; then
 fi
 if [ -n "${REVIEW_DEVICES:-}" ] && [ -z "${REVIEW_ONLY:-}" ]; then
   # The big screens: each page once or twice, which is what the layout check needs.
-  keep="nw-0 nw-1 sp-0 sp-1 in-nw-0 in-nw-450 in-nw-900 in-nw-1350 in-nw-1800 in-sp-0 in-sp-450 in-sp-900 settings-0 goal fund welcome-0 welcome-4 whats-new-0 share export"
+  keep="nw-0 nw-1 sp-0 sp-1 in-nw-0 in-nw-450 in-nw-900 in-nw-1350 in-nw-1800 in-sp-0 in-sp-450 in-sp-900 settings-0 goal fund welcome-0 welcome-4 whats-new-0 share export insets"
   kept=()
   for l in "${links[@]}"; do [[ " $keep " == *" ${l%%|*} "* ]] && kept+=("$l"); done
   links=("${kept[@]}")
@@ -196,7 +197,7 @@ rotate() {
     || echo "Could not rotate"
   sleep 4
 }
-xcrun simctl help ui 2>&1 | head -30 || true
+xcrun simctl help ui 2>&1 | grep -E "^    [a-z_]+" || true
 
 # Gives up on a command after some seconds (macOS has no `timeout`).
 limit() { local secs="$1"; shift; perl -e 'alarm shift; exec @ARGV' "$secs" "$@"; }

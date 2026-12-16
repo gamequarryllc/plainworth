@@ -1,5 +1,6 @@
 import { useEffect, type ReactNode, type RefObject } from 'react';
 import { StyleSheet, useWindowDimensions, View, type ScrollViewInstance } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 /**
  * The widest a full-screen set of swipe pages gets (first-open pages, What's
@@ -14,7 +15,9 @@ export const PAGER_MAX = 560;
  * was on, since the old offset no longer lines up.
  */
 export function usePagerWidth(pager: RefObject<ScrollViewInstance | null>, page: number): number {
-  const width = Math.min(useWindowDimensions().width, PAGER_MAX);
+  const { left, right } = useSafeAreaInsets();
+  // Less anything the system keeps along a side (the folded iPhone Duo's bar).
+  const width = Math.min(useWindowDimensions().width - left - right, PAGER_MAX);
   useEffect(() => {
     pager.current?.scrollTo({ x: page * width, animated: false });
     // Only when the size changes; page turns scroll themselves.
@@ -24,7 +27,8 @@ export function usePagerWidth(pager: RefObject<ScrollViewInstance | null>, page:
 
 /** The centered column the pages, dots and button sit in. */
 export function PagerColumn({ width, children }: { width: number; children: ReactNode }) {
-  return <View style={[styles.column, { width }]}>{children}</View>;
+  const { left, right } = useSafeAreaInsets();
+  return <View style={[styles.column, { width, marginLeft: left, marginRight: right }]}>{children}</View>;
 }
 
 const styles = StyleSheet.create({

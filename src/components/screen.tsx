@@ -76,6 +76,10 @@ export function Screen({ title, large, left, right: rightItems, children, scroll
     ? rightItems?.map((item) => (item.menu ? { ...item, menu: guardMenu(item.menu) } : item))
     : rightItems;
   const [refreshing, setRefreshing] = useState(false);
+  // Room for anything the system puts along a side edge, like the folded
+  // iPhone Duo's bar of status and buttons on the right. Zero on other phones and iPads.
+  const { left: safeLeft, right: safeRight } = useSafeAreaInsets();
+  const sides = { paddingLeft: safeLeft, paddingRight: safeRight };
   // The page's own width (a sheet on an iPad is narrower than the window).
   const [pageWidth, setPageWidth] = useState(0);
   const twoAcross = !!columns && pageWidth >= layout.twoColumns;
@@ -186,7 +190,7 @@ export function Screen({ title, large, left, right: rightItems, children, scroll
             onLayout={onPageLayout}
             scrollEnabled={!locked}
             style={{ flex: 1, backgroundColor: c.background }}
-            contentContainerStyle={styles.content}
+            contentContainerStyle={[styles.content, sides]}
             contentInsetAdjustmentBehavior="automatic"
             // React Native's own keyboard handling scrolls the page up under the
             // title bar when the keyboard opens, so forms make room themselves.
@@ -213,7 +217,7 @@ export function Screen({ title, large, left, right: rightItems, children, scroll
           </CollapseContext.Provider>
         </ScrollLock.Provider>
       ) : (
-        <View style={{ flex: 1, backgroundColor: c.background }} onLayout={onPageLayout}>
+        <View style={[{ flex: 1, backgroundColor: c.background }, sides]} onLayout={onPageLayout}>
           <View style={[column, { flex: 1 }]}>
             {sample ? <SampleStrip /> : null}
             {children}
