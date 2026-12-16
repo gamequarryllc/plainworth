@@ -1,7 +1,8 @@
 import { useRef, useState } from 'react';
-import { Pressable, StyleSheet, TextInput, View, useWindowDimensions, type TextInputInstance } from 'react-native';
+import { Pressable, StyleSheet, TextInput, View, type TextInputInstance } from 'react-native';
 
 import { currencySymbol, formatTyping } from '@/lib/money';
+import { useWidth } from '@/hooks/use-width';
 import { useStore } from '@/store';
 import { fonts, useColors } from '@/theme';
 
@@ -47,7 +48,7 @@ const GAP = 2;
 export function BigAmountInput({ text, onChangeText, placeholder, autoFocus, readOnly }: Props) {
   const c = useColors();
   const currency = useStore((s) => s.settings.currency);
-  const { width } = useWindowDimensions();
+  const [width, onWidth] = useWidth();
   const input = useRef<TextInputInstance>(null);
   const empty = text === '';
   const symbol = currencySymbol(currency);
@@ -68,7 +69,7 @@ export function BigAmountInput({ text, onChangeText, placeholder, autoFocus, rea
 
   const numberStyle = [styles.input, { fontSize: size, lineHeight: Math.ceil(size * 1.2) }];
   return (
-    <Pressable onPress={() => input.current?.focus()} style={styles.wrap} accessible={false}>
+    <Pressable onPress={() => input.current?.focus()} onLayout={onWidth} style={styles.wrap} accessible={false}>
       <View style={[styles.row, { width: rowWidth }]}>
         {/* Off screen copy of the number, only to measure how wide it draws. */}
         <Text

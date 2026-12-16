@@ -9,6 +9,7 @@ import {
   TextInput,
   View,
   type HostInstance,
+  type LayoutChangeEvent,
   type ScrollViewInstance,
 } from 'react-native';
 import Animated, { LayoutAnimationConfig, useAnimatedRef, useAnimatedStyle, useAnimatedScrollHandler, useSharedValue, type AnimatedRef, type SharedValue } from 'react-native-reanimated';
@@ -17,13 +18,14 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { HeaderHeightContext } from 'expo-router/react-navigation';
 
 import { STORE_SHOTS } from '@/lib/store-shots';
-import { layout, useColors } from '@/theme';
+import { layout, useColors, useZoom } from '@/theme';
 
 import { CollapseContext, PageScrollContext, type Collapse, type PageScroll } from './collapse';
 import { HeaderActions, InlineHeaderButtons, type HeaderItem } from './header-actions';
 import { isGroup, type MenuItem } from './header-actions.types';
 import { SampleStrip, useSampleGuard, useSamplePage } from './sample';
 import { Text } from './text';
+import { WideContext } from './wide';
 
 interface ScreenProps {
   title?: string;
@@ -45,6 +47,8 @@ interface ScreenProps {
    * title, which collapses by itself.
    */
   collapse?: boolean;
+  /** Cards may sit two across on a wide screen (wrap them in CardGrid). */
+  columns?: boolean;
 }
 
 const isWeb = Platform.OS === 'web';
@@ -59,7 +63,7 @@ export function useScrollLock() {
   return useContext(ScrollLock);
 }
 
-export function Screen({ title, large, left, right: rightItems, children, scroll = true, onRefresh, form, atEnd, collapse }: ScreenProps) {
+export function Screen({ title, large, left, right: rightItems, children, scroll = true, onRefresh, form, atEnd, collapse, columns }: ScreenProps) {
   const c = useColors();
   // A page opened from a sample page says so at the top, and its menus
   // (Edit, Add and the like) ask to start with real numbers instead.
@@ -72,6 +76,21 @@ export function Screen({ title, large, left, right: rightItems, children, scroll
     ? rightItems?.map((item) => (item.menu ? { ...item, menu: guardMenu(item.menu) } : item))
     : rightItems;
   const [refreshing, setRefreshing] = useState(false);
+  // Room for anything the system puts along a side edge, like the folded
+  // iPhone Duo's bar of status and buttons on the right. Zero on other phones and iPads.
+  const { left: safeLeft, right: safeRight } = useSafeAreaInsets();
+  const sides = { paddingLeft: safeLeft, paddingRight: safeRight };
+  // The page's own width (a sheet on an iPad is narrower than the window).
+  const [pageWidth, setPageWidth] = useState(0);
+  const twoAcross = !!columns && pageWidth >= layout.twoColumns;
+  const zoom = useZoom();
+  const wide = useMemo(
+    () => ({ wide: pageWidth > layout.readable * zoom, columns: twoAcross }),
+    [pageWidth, twoAcross, zoom],
+  );
+  // The column grows with the text on a big screen, so lines keep the same length.
+  const column = [twoAcross ? styles.readableWide : styles.readable, { maxWidth: (twoAcross ? layout.readableWide : layout.readable) * zoom }];
+  const onPageLayout = (e: LayoutChangeEvent) => setPageWidth(Math.round(e.nativeEvent.layout.width));
   const [locked, setLocked] = useState(false);
   const scrollRef = useAnimatedRef<Animated.ScrollView>();
   // Where the page rests: iOS can start content under the bar (resting scrolled
@@ -156,7 +175,7 @@ export function Screen({ title, large, left, right: rightItems, children, scroll
   // The browser preview has no native large titles, so draw one in the content.
   const inlineTitle = isWeb && large;
   return (
-    <>
+    <WideContext.Provider value={wide}>
       <Stack.Screen
         options={{
           ...(title != null ? { title } : null),
@@ -170,9 +189,10 @@ export function Screen({ title, large, left, right: rightItems, children, scroll
           <PageScrollContext.Provider value={pageScroll}>
           <Animated.ScrollView
             ref={scrollRef}
+            onLayout={onPageLayout}
             scrollEnabled={!locked}
             style={{ flex: 1, backgroundColor: c.background }}
-            contentContainerStyle={styles.content}
+            contentContainerStyle={[styles.content, sides]}
             contentInsetAdjustmentBehavior="automatic"
             // React Native's own keyboard handling scrolls the page up under the
             // title bar when the keyboard opens, so forms make room themselves.
@@ -184,7 +204,7 @@ export function Screen({ title, large, left, right: rightItems, children, scroll
             keyboardDismissMode="interactive"
             keyboardShouldPersistTaps="handled"
             refreshControl={onRefresh ? <RefreshControl refreshing={refreshing} onRefresh={refresh} /> : undefined}>
-            <View ref={contentRef} collapsable={false} onLayout={measureRest}>
+            <View ref={contentRef} collapsable={false} onLayout={measureRest} style={column}>
               {/* Rows added or removed later slide and fade in place; the first draw just appears. */}
               <LayoutAnimationConfig skipEntering>
                 {inlineTitle ? <LargeTitle title={title ?? ''} left={left} right={right} /> : null}
@@ -199,12 +219,14 @@ export function Screen({ title, large, left, right: rightItems, children, scroll
           </CollapseContext.Provider>
         </ScrollLock.Provider>
       ) : (
-        <View style={{ flex: 1, backgroundColor: c.background }}>
-          {sample ? <SampleStrip /> : null}
-          {children}
+        <View style={[{ flex: 1, backgroundColor: c.background }, sides]} onLayout={onPageLayout}>
+          <View style={[column, { flex: 1 }]}>
+            {sample ? <SampleStrip /> : null}
+            {children}
+          </View>
         </View>
       )}
-    </>
+    </WideContext.Provider>
   );
 }
 
@@ -316,6 +338,17 @@ const styles = StyleSheet.create({
   content: {
     paddingBottom: isWeb ? 110 : 40,
   },
+  // Full width on a phone; a centered column on a wide screen (iPad, unfolded phone).
+  readable: {
+    width: '100%',
+    maxWidth: layout.readable,
+    alignSelf: 'center',
+  },
+  readableWide: {
+    width: '100%',
+    maxWidth: layout.readableWide,
+    alignSelf: 'center',
+  },
   largeTitle: {
     paddingHorizontal: layout.margin,
     paddingTop: 8,
@@ -341,11 +374,8 @@ function TopCover({ inset, collapsedLarge }: { inset: SharedValue<number>; colla
   const c = useColors();
   const safeTop = useSafeAreaInsets().top;
   const style = useAnimatedStyle(() => ({
-    height: collapsedLarge ? safeTop + NAV_BAR : inset.value,
+    height: collapsedLarge ? safeTop + layout.navBar : inset.value,
   }));
   if (Platform.OS !== 'ios') return null;
   return <Animated.View pointerEvents="none" style={[styles.topCover, { backgroundColor: c.background }, style]} />;
 }
-
-/** An iPhone navigation bar's height with a regular (not large) title. */
-const NAV_BAR = 44;

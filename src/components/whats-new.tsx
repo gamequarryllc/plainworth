@@ -15,6 +15,7 @@ import { ProBadge } from './pro-badge';
 import { WhereItWentCard } from './spending-cards';
 import { BiggestMoversCard, DebtFreeCard, MilestonesCard, MonthlyChangeCard, type Lock } from './progress-cards';
 import { SampleData } from './sample';
+import { PagerColumn, usePagerWidth } from './pager-column';
 import { Text } from './text';
 
 /**
@@ -37,9 +38,9 @@ export function WhatsNewSheet({
 }) {
   const c = useColors();
   const insets = useSafeAreaInsets();
-  const { width } = useWindowDimensions();
   const pager = useRef<ScrollViewInstance>(null);
   const [page, setPage] = useState(start);
+  const width = usePagerWidth(pager, page);
   const [height, setHeight] = useState(0);
   const pro = usePro() && !free;
   const items = itemsFor(release, pro);
@@ -54,6 +55,7 @@ export function WhatsNewSheet({
 
   return (
     <View style={[styles.sheet, { backgroundColor: c.background, paddingTop: insets.top + 8, paddingBottom: insets.bottom + 8 }]}>
+      <PagerColumn width={width}>
       <View style={styles.top}>
         <Text variant="subheadline" color="secondary" weight="600">
           What’s New in {release.version}
@@ -89,6 +91,7 @@ export function WhatsNewSheet({
         </View>
       ) : null}
       <Button title={last ? 'Done' : 'Next'} onPress={last ? onDone : next} style={styles.button} />
+      </PagerColumn>
     </View>
   );
 }

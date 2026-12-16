@@ -2,7 +2,7 @@ import { SymbolView, type SymbolViewProps } from 'expo-symbols';
 import type { ColorValue, StyleProp, ViewStyle } from 'react-native';
 import type { SFSymbol } from 'sf-symbols-typescript';
 
-import { useColors } from '@/theme';
+import { useColors, useZoom } from '@/theme';
 
 type MaterialName = Extract<SymbolViewProps['name'], { android?: unknown }>['android'];
 
@@ -88,10 +88,12 @@ export interface IconProps {
 
 export function Icon({ name, size = 20, color, weight = 'regular', style }: IconProps) {
   const c = useColors();
+  // Grows with the text on a big screen.
+  const zoom = useZoom();
   return (
     <SymbolView
       name={{ ios: name, android: MATERIAL[name] ?? 'circle', web: MATERIAL[name] ?? 'circle' }}
-      size={size}
+      size={size * zoom}
       tintColor={color ?? c.text}
       weight={weight}
       resizeMode="scaleAspectFit"

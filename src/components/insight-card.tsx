@@ -7,6 +7,7 @@ import { layout, useColors } from '@/theme';
 import { Icon } from './icon';
 import { ProBadge } from './pro-badge';
 import { Text } from './text';
+import { useCardShape } from './wide';
 
 /**
  * One finding, the way Health shows its highlights: a small label, one short
@@ -45,13 +46,14 @@ export function InsightCard({
   waiting?: string;
 }) {
   const c = useColors();
+  const shape = useCardShape();
   const dark = useColorScheme() === 'dark';
   const [open, setOpen] = useState(false);
   const covered = locked || waiting != null;
   const hero = headline && !covered ? headline : null;
   const frame = hero
     ? [styles.card, styles.hero, { backgroundColor: c.background }]
-    : [styles.card, { backgroundColor: c.card, borderColor: c.separator }];
+    : [styles.card, { backgroundColor: c.card, borderColor: c.separator }, shape];
   const content = (
     <>
       <View style={styles.labelRow}>

@@ -28,6 +28,7 @@ import { layout, useColors } from "@/theme";
 import { useCollapse, type Collapse } from "./collapse";
 import { Icon } from "./icon";
 import { Text } from "./text";
+import { useCardShape } from "./wide";
 
 interface SectionProps {
   /** Small caption above the group. */
@@ -77,6 +78,7 @@ export function Section({
   cards,
   sticky,
 }: SectionProps) {
+  const shape = useCardShape();
   const c = useColors();
   const collapse = useCollapse();
   const stick = useStickyHeader(sticky ? collapse : null);
@@ -135,6 +137,7 @@ export function Section({
           style={[
             styles.card,
             { backgroundColor: c.card, borderColor: c.separator },
+            shape,
           ]}
         >
           {rows.map((row, i) => (

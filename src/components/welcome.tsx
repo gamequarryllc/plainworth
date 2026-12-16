@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState, type ReactNode } from 'react';
-import { Animated, Pressable, ScrollView, StyleSheet, useWindowDimensions, View, type ScrollViewInstance } from 'react-native';
+import { Animated, Pressable, ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BarChart } from '@/components/bar-chart';
@@ -8,9 +8,11 @@ import { Icon } from '@/components/icon';
 import { LineChart } from '@/components/line-chart';
 import { Sparkline } from '@/components/sparkline';
 import { StackedBars, useCategoryColors } from '@/components/stacked-bars';
+import { PagerColumn, usePagerWidth } from '@/components/pager-column';
 import { Text } from '@/components/text';
 import { TrendChart, TrendKey } from '@/components/trend-chart';
 import { GLANCE_SIZE, GlanceWidget } from '@/components/widget-preview';
+import { DEVICE } from '@/lib/device';
 import { currentMonthKey, formatMonth, MONTHS_SHORT, parseDateKey, shiftMonth, todayKey } from '@/lib/dates';
 import { haptics } from '@/lib/haptics';
 import { formatMoney, formatPercent } from '@/lib/money';
@@ -45,11 +47,11 @@ export function Welcome({
 }) {
   const c = useColors();
   const insets = useSafeAreaInsets();
-  const { width } = useWindowDimensions();
   const pager = useRef<ScrollViewInstance>(null);
   const [fade] = useState(() => new Animated.Value(1));
   const [height, setHeight] = useState(0);
   const [page, setPage] = useState(start);
+  const width = usePagerWidth(pager, page);
   const [networth, setNetworth] = useState(picked);
   const [spending, setSpending] = useState(picked);
   const [explore, setExplore] = useState(exploring);
@@ -90,6 +92,7 @@ export function Welcome({
         styles.root,
         { backgroundColor: c.background, paddingTop: insets.top, paddingBottom: insets.bottom + 8, opacity: fade },
       ]}>
+      <PagerColumn width={width}>
       {explore ? (
         <Explore c={c} spendingOnly={spending && !networth} />
       ) : (
@@ -294,6 +297,7 @@ export function Welcome({
       ) : (
         <Button title="Next" onPress={() => goTo(page + 1)} style={styles.button} />
       )}
+      </PagerColumn>
     </Animated.View>
   );
 }
@@ -329,8 +333,8 @@ function Explore({ c, spendingOnly }: { c: Colors; spendingOnly: boolean }) {
     },
     {
       icon: 'lock.fill',
-      title: 'Stays on your iPhone',
-      text: 'No bank login and no sign-up. Nothing leaves your iPhone unless you turn on iCloud sync.',
+      title: `Stays on your ${DEVICE}`,
+      text: `No bank login and no sign-up. Nothing leaves your ${DEVICE} unless you turn on iCloud sync.`,
     },
   ];
   return (

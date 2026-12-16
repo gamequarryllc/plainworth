@@ -8,6 +8,7 @@ import { Icon } from "@/components/icon";
 import { WhereItWentCard } from "@/components/spending-cards";
 import { IncomeSources } from "@/components/income-sources";
 import { InsightCard } from "@/components/insight-card";
+import { CardGrid } from "@/components/wide";
 import {
   BiggestMoversCard,
   DebtFreeCard,
@@ -164,7 +165,7 @@ function InsightsScreen({ sample }: { sample?: boolean }) {
   }
 
   return (
-    <Screen title="Insights" large left={tabs.left} right={[moreButton(tabs.menu)]} atEnd={STORE_SHOTS && (shot === "fund" || shot === "distribution")}>
+    <Screen title="Insights" large columns left={tabs.left} right={[moreButton(tabs.menu)]} atEnd={STORE_SHOTS && (shot === "fund" || shot === "distribution")}>
       {sample ? (
         shown.networth ? (
           <SampleBanner action="Add an Account" icon="plus" onAction={startNetWorth} />
@@ -245,7 +246,7 @@ function NetWorth({ filled }: { filled?: boolean }) {
   // Every card shows from the start. One without the history it needs yet is
   // drawn from the sample, blurred, with what it's waiting for.
   return (
-    <>
+    <CardGrid lead={!some && !preview ? 2 : 1}>
       {!some && !preview ? (
         <Section footer="No balances entered yet.">
           {accounts.length === 0 ? (
@@ -279,7 +280,7 @@ function NetWorth({ filled }: { filled?: boolean }) {
       <Waiting needs={some ? null : "Needs a balance"}>
         <DistributionCard />
       </Waiting>
-    </>
+    </CardGrid>
   );
 }
 
@@ -1011,20 +1012,20 @@ function Spending({ filled }: { filled?: boolean }) {
   const fundCard = <EmergencyFundCard />;
   if (!cards.length) {
     return (
-      <>
+      <CardGrid>
         <InsightCard
           label="This Year vs Last Year"
           sentence="Your year adds up here once a month is over."
         />
         {fundCard}
-      </>
+      </CardGrid>
     );
   }
   return (
-    <>
+    <CardGrid>
       {cards}
       {fundCard}
-    </>
+    </CardGrid>
   );
 }
 

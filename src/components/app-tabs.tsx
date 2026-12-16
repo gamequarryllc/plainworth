@@ -1,15 +1,17 @@
 import { Tabs } from 'expo-router';
-import { StyleSheet, type ColorValue } from 'react-native';
+import { StyleSheet, useWindowDimensions, type ColorValue } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { SFSymbol } from 'sf-symbols-typescript';
 
 import { useSections } from '@/store/sections';
-import { useColors } from '@/theme';
+import { useColors, useZoom } from '@/theme';
 
 import { Icon } from './icon';
 
 /** Height of the bar's buttons, above the home indicator. */
 const BAR_HEIGHT = 56;
+/** The widest the row of tab buttons gets. */
+const TABS_MAX = 480;
 
 /**
  * A solid bar docked flat along the bottom edge (owner, Dec 13, copying his
@@ -28,6 +30,10 @@ export default function AppTabs() {
   const bottom = Math.max(insets.bottom, 8);
   const shown = useSections();
   const visible = [shown.networth, shown.spending, shown.insights].filter(Boolean).length;
+  // On a wide screen (iPad, unfolded phone) the buttons stay close together in
+  // the middle, as on iPhone, instead of spreading to the far edges.
+  const zoom = useZoom();
+  const side = Math.max(0, (useWindowDimensions().width - TABS_MAX * zoom) / 2);
 
   return (
     <Tabs
@@ -38,7 +44,7 @@ export default function AppTabs() {
         tabBarInactiveTintColor: c.secondary,
         tabBarLabelPosition: 'below-icon',
         tabBarAllowFontScaling: false,
-        tabBarLabelStyle: styles.label,
+        tabBarLabelStyle: [styles.label, { fontSize: 12 * zoom }],
         tabBarStyle:
           visible < 2
             ? { display: 'none' }
@@ -49,6 +55,8 @@ export default function AppTabs() {
                 height: BAR_HEIGHT + bottom,
                 paddingBottom: bottom,
                 paddingTop: 7,
+                paddingLeft: side + insets.left,
+                paddingRight: side + insets.right,
                 elevation: 0,
                 shadowOpacity: 0,
               },

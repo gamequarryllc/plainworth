@@ -19,9 +19,10 @@ import { useStore } from '@/store';
 import { offerReminder } from '@/store/reminder-offer';
 import { balanceUpdateSaved } from '@/store/review-prompt';
 import { useSpotPrice } from '@/store/spot';
-import { type, useColors } from '@/theme';
+import { type, useColors, useInputZoom } from '@/theme';
 
 export default function UpdateBalanceScreen() {
+  const inputZoom = useInputZoom();
   const { id } = useLocalSearchParams<{ id: string }>();
   const c = useColors();
   const money = useMoney();
@@ -129,7 +130,7 @@ export default function UpdateBalanceScreen() {
                 keyboardType="decimal-pad"
                 autoFocus
                 accessibilityLabel="Quantity"
-                style={[styles.inline, { color: c.text }]}
+                style={[[styles.inline, { color: c.text }], inputZoom]}
               />
             }
           />
@@ -146,7 +147,7 @@ export default function UpdateBalanceScreen() {
                 placeholderTextColor={c.tertiary}
                 keyboardType="decimal-pad"
                 accessibilityLabel="Price per unit"
-                style={[styles.inline, { color: c.text }]}
+                style={[[styles.inline, { color: c.text }], inputZoom]}
               />
             }
           />
@@ -162,7 +163,7 @@ export default function UpdateBalanceScreen() {
               onChangeText={setNote}
               placeholder="Note (optional)"
               placeholderTextColor={c.tertiary}
-              style={[styles.note, { color: c.text }]}
+              style={[[styles.note, { color: c.text }], inputZoom]}
             />
           }
         />

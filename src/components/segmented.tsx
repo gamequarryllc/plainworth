@@ -3,7 +3,9 @@ import type { ComponentType } from 'react';
 import { StyleSheet, useColorScheme, type StyleProp, type ViewStyle } from 'react-native';
 
 import { haptics } from '@/lib/haptics';
-import { layout } from '@/theme';
+import { layout, useZoom } from '@/theme';
+
+import { useWide } from './wide';
 
 interface Props<T extends string> {
   options: { value: T; label: string }[];
@@ -18,6 +20,9 @@ const SegmentedControl = SegmentedControlClass as unknown as ComponentType<Segme
 /** The native iOS segmented control. */
 export function Segmented<T extends string>({ options, value, onChange, style }: Props<T>) {
   const scheme = useColorScheme();
+  // On a wide page a full-width switch would stretch far apart; it keeps a phone-like size, centered.
+  const wide = useWide().wide;
+  const zoom = useZoom();
   return (
     <SegmentedControl
       values={options.map((o) => o.label)}
@@ -30,7 +35,7 @@ export function Segmented<T extends string>({ options, value, onChange, style }:
         }
       }}
       appearance={scheme === 'dark' ? 'dark' : 'light'}
-      style={[styles.control, style]}
+      style={[styles.control, { height: 32 * zoom }, style, wide && { alignSelf: 'center', width: 480 * zoom }]}
     />
   );
 }

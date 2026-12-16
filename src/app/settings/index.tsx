@@ -11,6 +11,7 @@ import { ProBadge } from '@/components/pro-badge';
 import { Screen } from '@/components/screen';
 import { Text } from '@/components/text';
 import { TimeField } from '@/components/time-field';
+import { DEVICE } from '@/lib/device';
 import { appBuild, appVersion } from '@/lib/app-version';
 import { authenticate, biometricLabel, canAuthenticate, systemAppLock } from '@/lib/auth';
 import { dayNumber, formatDate, todayKey } from '@/lib/dates';
@@ -36,9 +37,8 @@ import { showWhatsNew } from '@/store/whats-new';
 import { resetSectionsQuestion, setSections, showSectionsWithData, useSections, useShown } from '@/store/sections';
 import { useSync } from '@/store/sync';
 import { loadTestProfile, TEST_SETS } from '@/store/test-data';
-import { layout, type, useColors } from '@/theme';
+import { layout, type, useColors, useInputZoom } from '@/theme';
 
-const DEVICE = Platform.OS === 'android' ? 'phone' : 'iPhone';
 // Set `extra.sourceCodeUrl` in app.json once the repository is public; until then the link and the sentence stay hidden.
 const SOURCE_CODE_URL = Constants.expoConfig?.extra?.sourceCodeUrl as string | undefined;
 
@@ -547,6 +547,7 @@ function PrivacyNote() {
 
 /** An optional name that makes the Net Worth title "Sam’s Net Worth", with the profiles it's one of. */
 function YourName({ profiles }: { profiles: ReactNode }) {
+  const inputZoom = useInputZoom();
   const c = useColors();
   const name = useStore((s) => s.settings.name) ?? '';
   const updateSettings = useStore((s) => s.updateSettings);
@@ -569,7 +570,7 @@ function YourName({ profiles }: { profiles: ReactNode }) {
             returnKeyType="done"
             textAlign="right"
             accessibilityLabel="Your Name"
-            style={[styles.nameInput, { color: c.text }]}
+            style={[[styles.nameInput, { color: c.text }], inputZoom]}
           />
         }
       />

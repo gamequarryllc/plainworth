@@ -6,6 +6,7 @@ import { Row, Section } from '@/components/list';
 import { ProBadge } from '@/components/pro-badge';
 import { Screen } from '@/components/screen';
 import { SwipeGroup, SwipeRow } from '@/components/swipe-row';
+import { DEVICE } from '@/lib/device';
 import { confirm, notify } from '@/lib/dialogs';
 import { haptics } from '@/lib/haptics';
 import { MAIN, profileLabel, PROFILE_MAX, type Profile } from '@/lib/profiles';
@@ -53,7 +54,7 @@ export default function ProfilesScreen() {
     const data = profileData(profile.id);
     const ok = await confirm({
       title: `Delete “${name}”?`,
-      message: `${isEmpty(data) ? 'This profile' : `This profile and its ${contents(data)}`} will be deleted from this iPhone${syncOn ? ' and, because sync is on, from your other devices and iCloud' : ''}. This can’t be undone.`,
+      message: `${isEmpty(data) ? 'This profile' : `This profile and its ${contents(data)}`} will be deleted from this ${DEVICE}${syncOn ? ' and, because sync is on, from your other devices and iCloud' : ''}. This can’t be undone.`,
       confirmLabel: 'Delete Profile',
       destructive: true,
     });

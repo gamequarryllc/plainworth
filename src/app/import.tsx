@@ -13,6 +13,7 @@ import { Screen } from '@/components/screen';
 import { StatTiles } from '@/components/stat-tiles';
 import { Text } from '@/components/text';
 import { useMoney } from '@/hooks/use-money';
+import { DEVICE } from '@/lib/device';
 import { currentMonthKey, formatDate, MONTHS, parseMonthKey } from '@/lib/dates';
 import { features } from '@/lib/features';
 import { haptics } from '@/lib/haptics';
@@ -351,13 +352,13 @@ function ImportScreen() {
           <View key={p.text} style={styles.point}>
             <Icon name={p.icon} size={17} color={c.secondary} style={styles.pointIcon} />
             <Text variant="subheadline" color="secondary" style={styles.pointText}>
-              {p.text === 'device' ? `Read on this ${canReadDocuments ? 'iPhone' : 'device'}. Nothing is uploaded.` : p.text}
+              {p.text === 'device' ? `Read on this ${canReadDocuments ? DEVICE : 'device'}. Nothing is uploaded.` : p.text}
             </Text>
           </View>
         ))}
       </View>
       {status === 'available' ? (
-        <Section footer="Optional. Can help with messy PDFs. It runs on this iPhone; use at your discretion.">
+        <Section footer={`Optional. Can help with messy PDFs. It runs on this ${DEVICE}; use at your discretion.`}>
           <Row
             title="Apple Intelligence"
             leading={<Icon name="sparkles" size={20} color={c.tint} />}

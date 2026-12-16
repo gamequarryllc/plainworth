@@ -3,12 +3,9 @@ import { Platform, StyleSheet, type LayoutChangeEvent } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { useColors } from '@/theme';
+import { layout, useColors } from '@/theme';
 
 import { usePageScroll } from './collapse';
-
-/** The bar's height once a large title has collapsed into it. */
-const BAR = 44;
 
 /**
  * Something near the top of a page that stays in reach as the page scrolls,
@@ -23,7 +20,7 @@ export function Pinned({ children, resetKey }: { children: ReactNode; resetKey?:
   const page = usePageScroll();
   const insets = useSafeAreaInsets();
   // On iOS the page runs under the translucent bar, so the switch stops below it.
-  const barBottom = Platform.OS === 'ios' ? insets.top + BAR : 0;
+  const barBottom = Platform.OS === 'ios' ? insets.top + layout.navBar : 0;
   const top = useSharedValue(-1);
   const offset = page?.offset;
 

@@ -9,10 +9,11 @@ import { cleanName, NAME_MAX } from '@/lib/name';
 import { profileLabel } from '@/lib/profiles';
 import { useProfiles } from '@/store/profile-list';
 import { addProfile, switchProfile } from '@/store/profiles';
-import { type, useColors } from '@/theme';
+import { type, useColors, useInputZoom } from '@/theme';
 
 /** Name a new profile. It opens right away, empty, ready for its first account. */
 export default function NewProfileScreen() {
+  const inputZoom = useInputZoom();
   const c = useColors();
   const [name, setName] = useState('');
   const list = useProfiles((s) => s.list);
@@ -52,7 +53,7 @@ export default function NewProfileScreen() {
               returnKeyType="done"
               textAlign="right"
               accessibilityLabel="Profile Name"
-              style={[styles.input, { color: c.text }]}
+              style={[[styles.input, { color: c.text }], inputZoom]}
             />
           }
         />
