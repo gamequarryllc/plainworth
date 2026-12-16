@@ -4,6 +4,7 @@
 // If the version also has a 6.3-inch set (APP_IPHONE_61, often carried over from
 // the version before) and <folder>/6.3in/ holds 1206 x 2622 pictures, that set is
 // replaced too; without one, Apple shrinks the 6.9-inch pictures for smaller phones.
+// <folder>/ipad/ (2064 x 2752) goes in the 13-inch iPad slot (APP_IPAD_PRO_3GEN_129).
 //
 //   node tools/asc_screenshots.mjs <app id> <version> <folder> plan    read-only: prints what is there
 //   node tools/asc_screenshots.mjs <app id> <version> <folder> apply   uploads <folder>/NN-*.png in name order
@@ -85,6 +86,8 @@ function readFolder(dir, w, h) {
 const main = readFolder(folder, 1320, 2868);
 if (!main) throw new Error(`no folder ${folder}`);
 const small = readFolder(path.join(folder, "6.3in"), 1206, 2622);
+// The 13-inch iPad set (2064 x 2752) from <folder>/ipad/, when the app runs on iPad.
+const ipad = readFolder(path.join(folder, "ipad"), 2064, 2752);
 const files = main.files;
 
 const versions = (await call("GET", `/v1/apps/${appId}/appStoreVersions?filter[platform]=IOS&filter[versionString]=${versionString}`)).data;
@@ -97,7 +100,7 @@ if (!editable.includes(state)) throw new Error(`version ${versionString} is ${st
 
 const locs = (await call("GET", `/v1/appStoreVersions/${version.id}/appStoreVersionLocalizations`)).data;
 const en = locs.find((l) => l.attributes.locale === "en-US") || locs[0];
-console.log(`listing ${en.attributes.locale} (only its iPhone 6.9-inch and 6.3-inch screenshots are touched)`);
+console.log(`listing ${en.attributes.locale} (only its iPhone 6.9-inch, 6.3-inch and 13-inch iPad screenshots are touched)`);
 const sets = (await call("GET", `/v1/appStoreVersionLocalizations/${en.id}/appScreenshotSets`)).data;
 console.log(`screenshot sets there: ${sets.map((s) => s.attributes.screenshotDisplayType).join(", ") || "none"}`);
 
@@ -105,6 +108,7 @@ const jobs = [{ kind: KIND, pics: main, create: true }];
 const smallSet = sets.find((s) => s.attributes.screenshotDisplayType === "APP_IPHONE_61");
 if (smallSet && small) jobs.push({ kind: "APP_IPHONE_61", pics: small, create: false });
 else if (smallSet) console.log("APP_IPHONE_61 set is there but no 6.3in pictures were given: left as it is");
+if (ipad) jobs.push({ kind: "APP_IPAD_PRO_3GEN_129", pics: ipad, create: true });
 
 for (const job of jobs) await replace(job);
 

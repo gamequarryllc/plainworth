@@ -370,7 +370,9 @@ jobs:
 
       - name: Use the saved screenshots
         if: ${{ inputs.mode == 'screenshots-upload-saved' }}
-        run: cp -R store/screenshots shots
+        run: |
+          cp -R store/screenshots shots
+          if [ -d store/screenshots-ipad ]; then cp -R store/screenshots-ipad shots/ipad; fi
 
       - name: Put them on the version in App Store Connect
         env:
