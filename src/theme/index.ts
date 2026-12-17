@@ -106,12 +106,14 @@ export const layout = {
 export const BIG_SCREEN_ZOOM = 1.2;
 
 /**
- * 1 on a phone. On a big screen (a window at least this wide) the app's text,
- * columns and controls grow by BIG_SCREEN_ZOOM, so an iPad doesn't look like a
- * zoomed-out iPhone.
+ * 1 on a phone. On a big screen (a window at least 700 points both ways) the
+ * app's text, columns and controls grow by BIG_SCREEN_ZOOM, so an iPad doesn't
+ * look like a zoomed-out iPhone. A short wide window, like an unfolded iPhone Duo
+ * on its side (about 950 x 670), keeps phone sizes so pages still fit its height.
  */
 export function useZoom(): number {
-  return useWindowDimensions().width >= 700 ? BIG_SCREEN_ZOOM : 1;
+  const { width, height } = useWindowDimensions();
+  return Math.min(width, height) >= 700 ? BIG_SCREEN_ZOOM : 1;
 }
 
 /** A text field's type size, grown on a big screen like the rest of the text. */
