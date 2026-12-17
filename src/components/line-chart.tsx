@@ -34,6 +34,8 @@ interface Props {
 }
 
 const PAD_Y = 10;
+/** Room right of the newest point on charts with gridlines. */
+const RIGHT_INSET = 20;
 /** Rough width of one character of a gridline label at the caption size, to size the room for them. */
 const TICK_CHAR = 6.6;
 /** Width of the box each axis label is centered in. */
@@ -102,7 +104,10 @@ export function LineChart({ points, color, height = 160, baseline, onScrub, axis
   const gutter = tickLabels.length
     ? layout.margin + Math.max(...tickLabels.map((t) => t.length)) * TICK_CHAR + 6
     : 0;
-  const plotW = Math.max(0, width - gutter);
+  // Big charts stop a little short of the right edge, so a finger dragging to the
+  // newest point doesn't run off the screen (the whole width still answers the finger).
+  const inset = grid ? RIGHT_INSET : 0;
+  const plotW = Math.max(0, width - gutter - inset);
 
   let xs: number[] = [];
   let ys: number[] = [];
