@@ -123,7 +123,13 @@ export default function AccountScreen() {
           ],
         },
       ]}>
-      <TrendHeader label={category?.name} current={latest?.value ?? 0} series={series} invert={isDebt} />
+      <TrendHeader
+        label={category?.name}
+        current={latest?.value ?? 0}
+        series={series}
+        invert={isDebt}
+        openOn="1M"
+      />
 
       {account.closed ? (
         <Section

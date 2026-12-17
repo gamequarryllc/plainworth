@@ -33,6 +33,7 @@ export function TrendHeader({
   series,
   invert,
   hideChange,
+  openOn,
 }: {
   /** A tab's big page name above the chart (collapsing pages only). */
   title?: string;
@@ -43,12 +44,21 @@ export function TrendHeader({
   invert?: boolean;
   /** Leaves out the "+$X (Y%) Past Month" line under the value. */
   hideChange?: boolean;
+  /**
+   * Opens on this range every time instead of the one remembered from the Net
+   * Worth page, and range taps stay on this page. Account pages open on 1M so the
+   * line under the balance reads as this month's change, not all time.
+   */
+  openOn?: RangeKey;
 }) {
   const c = useColors();
   const money = useMoney();
   const today = useToday();
-  const range = useStore((s) => s.settings.nwRange);
+  const savedRange = useStore((s) => s.settings.nwRange);
   const updateSettings = useStore((s) => s.updateSettings);
+  const [pageRange, setPageRange] = useState<RangeKey | undefined>(openOn);
+  const range = pageRange ?? savedRange;
+  const pickRange = (r: RangeKey) => (openOn ? setPageRange(r) : updateSettings({ nwRange: r }));
   const hidden = useStore((s) => s.settings.hideAmounts);
   const currency = useStore((s) => s.settings.currency);
   const [scrub, setScrub] = useState<number | null>(null);
@@ -129,7 +139,7 @@ export function TrendHeader({
           reveal={range}
         />
       ) : null}
-      <RangePicker value={range} onChange={(r) => updateSettings({ nwRange: r })} />
+      <RangePicker value={range} onChange={pickRange} />
     </>
   );
 
