@@ -22,7 +22,12 @@ name: iOS build
 #   screenshots-upload-saved  Uploads the pictures saved in store/screenshots/ on the
 #               branch (the approved ones) the same way, without taking them again.
 #
-# Nothing here submits the app for review; that stays a manual step in App Store Connect.
+#   release-status / release-prepare / release-submit  tools/asc_release.mjs on `version`:
+#               status reads only; prepare makes the version, attaches its newest processed
+#               build, sets What's New from store/whats-new/<version>/ and uploads the saved
+#               screenshots; submit sends it to App Review (only on the owner's go-ahead).
+#
+# Only release-submit sends anything for review.
 # Organization secrets: ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8, APPLE_TEAM_ID
 
 on:
@@ -32,7 +37,7 @@ on:
         description: "check = unsigned test build; testflight = sign and upload; screenshots = App Store pictures"
         required: true
         type: choice
-        options: [check, testflight, screenshots, screenshots-upload, screenshots-upload-saved, ui-review, probe]
+        options: [check, testflight, screenshots, screenshots-upload, screenshots-upload-saved, release-status, release-prepare, release-submit, ui-review, probe]
         default: check
       version:
         description: "Version shown in TestFlight and on the App Store (blank = app.json's)"
@@ -96,7 +101,7 @@ jobs:
 
   build:
     needs: privacy
-    if: ${{ !startsWith(inputs.mode || 'check', 'screenshots') && inputs.mode != 'ui-review' && inputs.mode != 'probe' }}
+    if: ${{ !startsWith(inputs.mode || 'check', 'screenshots') && inputs.mode != 'ui-review' && inputs.mode != 'probe' && !startsWith(inputs.mode || '', 'release-') }}
     # To build on your own Mac later, change this line to: runs-on: [self-hosted, macOS]
     runs-on: ${{ inputs.runner || 'macos-latest' }}
     timeout-minutes: 75
@@ -385,3 +390,32 @@ jobs:
           [ -n "$VERSION" ] || VERSION="$(node -e 'console.log(require("./app.json").expo.version)')"
           node tools/asc_screenshots.mjs "$ASC_APP_ID" "$VERSION" shots plan
           node tools/asc_screenshots.mjs "$ASC_APP_ID" "$VERSION" shots apply
+
+  release:
+    needs: privacy
+    if: ${{ startsWith(inputs.mode || '', 'release-') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: App Store Connect
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          VERSION: ${{ inputs.version }}
+          MODE: ${{ inputs.mode }}
+        run: |
+          set -euo pipefail
+          [ -n "$VERSION" ] || { echo "Give the version" >&2; exit 2; }
+          case "$MODE" in
+            release-status) node tools/asc_release.mjs "$ASC_APP_ID" "$VERSION" status ;;
+            release-prepare)
+              node tools/asc_release.mjs "$ASC_APP_ID" "$VERSION" prepare
+              cp -R store/screenshots shots
+              if [ -d store/screenshots-ipad ]; then cp -R store/screenshots-ipad shots/ipad; fi
+              node tools/asc_screenshots.mjs "$ASC_APP_ID" "$VERSION" shots apply ;;
+            release-submit) node tools/asc_release.mjs "$ASC_APP_ID" "$VERSION" submit ;;
+          esac

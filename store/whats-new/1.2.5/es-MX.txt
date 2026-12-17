@@ -1,0 +1,5 @@
+Plainworth ahora funciona en pantalla completa en iPad.
+
+• iPad: cada página llena la pantalla, con texto más grande, y las tarjetas de Insights se muestran lado a lado al girar el iPad.
+• Las páginas de cuentas ahora abren su gráfica en el último mes.
+• Las gráficas dejan un poco de espacio después del punto más reciente.

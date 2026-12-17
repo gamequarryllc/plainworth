@@ -1,0 +1,5 @@
+Plainworth now runs full screen on iPad.
+
+• iPad: every page fills the screen, with larger text, and Insights cards sit side by side when you turn your iPad sideways.
+• Account pages now open their chart on the last month.
+• Charts leave a little room after the newest point.
