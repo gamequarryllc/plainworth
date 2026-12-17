@@ -1,0 +1,4 @@
+Plainworth ahora ocupa toda la pantalla en iPhone Duo.
+
+• Desplegado, cada página usa la pantalla interior grande en lugar de una ventana del tamaño de un teléfono.
+• Plegado, las páginas no quedan debajo de la barra lateral de la pantalla exterior.

@@ -1,0 +1,4 @@
+Plainworth now fills the whole screen on iPhone Duo.
+
+• Unfolded, every page uses the big inner screen instead of a phone-sized window.
+• Folded, pages stay clear of the side bar on the outer screen.
