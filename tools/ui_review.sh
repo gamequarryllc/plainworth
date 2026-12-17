@@ -164,6 +164,9 @@ if [ -n "${REVIEW_DEVICES:-}" ]; then
         ) ;;
       duo)
         if [ "$duo" = "-" ]; then echo "This Xcode has no foldable iPhone Simulator" >&2
+        else configs+=("duo-open-dark|$duo|dark|large|open" "duo-open-light|$duo|light|large|open"); fi ;;
+      duo-folded)
+        if [ "$duo" = "-" ]; then echo "This Xcode has no foldable iPhone Simulator" >&2
         else configs+=("duo-dark|$duo|dark|large" "duo-light|$duo|light|large"); fi ;;
       ipad13)
         configs+=(
@@ -239,6 +242,13 @@ PY
   limit 120 xcrun simctl launch "$udid" "$bundle"
   sleep 12
   if [ "${turn:-}" = landscape ]; then rotate "$udid"; fi
+  # open = unfold the foldable (it boots folded); the app moves to the big inner screen.
+  if [ "${turn:-}" = open ]; then
+    [ -x "$WORK/duo_hinge" ] || clang -fobjc-arc -framework Foundation -o "$WORK/duo_hinge" "$app/tools/duo_hinge.m"
+    limit 60 "$WORK/duo_hinge" -d "$udid" flat || echo "unfold failed"
+    sleep 12
+    xcrun simctl io "$udid" enumerate 2>&1 | head -30 || true
+  fi
   mkdir -p "$OUT/$cname"
   for l in "${links[@]}"; do
     file="${l%%|*}"; link="${l#*|}"
