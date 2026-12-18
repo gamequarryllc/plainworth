@@ -49,7 +49,7 @@ import {
   spendingYears,
   type Month,
 } from "@/lib/insights";
-import { sharePercents } from "@/lib/money";
+import { dollarsDown, dollarsUp, goalPercent, neededPercent, sharePercents } from "@/lib/money";
 import { STORE_SHOTS } from "@/lib/store-shots";
 import {
   goalStatus,
@@ -211,7 +211,6 @@ const MONTH_LABELS: TrendLabel[] = MONTHS_SHORT.map((m, i) => ({
   index: i,
   text: m[0],
 }));
-const wholePercent = (r: number) => `${Math.round(r * 100)}%`;
 
 /**
  * In the Pro preview, a page without enough history to fill its cards is
@@ -1109,7 +1108,7 @@ function EmergencyFundCard() {
       </View>
       <Text variant="footnote" color="secondary">
         {toGo > 0
-          ? `${whole(toGo)} more reaches ${goal} months.`
+          ? `${whole(dollarsUp(toGo))} more reaches ${goal} months.`
           : covered >= goal * 1.05
             ? `Goal reached, with ${whole(balance - target)} extra.`
             : "Goal reached."}
@@ -1153,7 +1152,7 @@ function SpentYearCard({
   const lock = useLock();
   const money = lock.money;
   const whole = (cents: number) => money(cents, { whole: true });
-  const pct = (r: number) => (lock.locked ? "••%" : wholePercent(r));
+  const pct = (r: number, goal?: number) => (lock.locked ? "••%" : goalPercent(r, goal));
   const today = useToday();
   const data = useSpendData();
   const goal = useStore((s) => s.settings.spendingGoal);
@@ -1196,7 +1195,7 @@ function SpentYearCard({
       key: "keep",
       progress: g.kept / goal.keep,
       color: g.kept >= goal.keep ? c.up : c.warning,
-      text: `Kept ${pct(g.kept)} of what you earned · ${pct(goal.keep)} goal`,
+      text: `Kept ${pct(g.kept, goal.keep)} of what you earned · ${pct(goal.keep)} goal`,
     });
   }
   if (limit != null && g?.spent != null) {
@@ -1204,7 +1203,7 @@ function SpentYearCard({
       key: "limit",
       progress: g.spent / limit,
       color: g.spent > limit ? c.down : c.bar,
-      text: `Average month: ${whole(g.spent)} of your ${whole(limit)} limit`,
+      text: `Average month: ${whole(dollarsUp(g.spent))} of your ${whole(limit)} limit`,
     });
   }
 
@@ -1333,9 +1332,9 @@ function goalSentence(
     g.keepFromHere != null &&
     g.keepFromHere <= 0.9
   )
-    return `Keep ${wholePercent(g.keepFromHere)} from here to hit your goal.`;
+    return `Keep ${neededPercent(g.keepFromHere)} from here to hit your goal.`;
   if (over && g.spendFromHere != null && g.spendFromHere > 0)
-    return `Spend under ${whole(g.spendFromHere)} a month to get back on track.`;
+    return `Spend under ${whole(dollarsDown(g.spendFromHere))} a month to get back on track.`;
   // Too far over to make up this year: say so, instead of leaving only the comparison.
   if (over) return "Over your limit for the year.";
   return null;

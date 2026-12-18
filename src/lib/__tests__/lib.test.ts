@@ -3,7 +3,7 @@ import { test } from 'node:test';
 
 import { valueTicks } from '../axis';
 import { addMonths, dayNumber, keyFromDayNumber, shiftMonth } from '../dates';
-import { centsToInput, fitMoney, formatMoney, formatSignedTyping, formatTyping, MAX_DIGITS, parseAmount, roundsToZero, tickLabels } from '../money';
+import { centsToInput, dollarsDown, dollarsUp, fitMoney, formatMoney, goalPercent, neededPercent, formatSignedTyping, formatTyping, MAX_DIGITS, parseAmount, roundsToZero, tickLabels } from '../money';
 import { buildSeries, seriesByAccount, sliceSeries, seriesChange, summarizeAccounts, totalsOf, updatesByAccount } from '../networth';
 import { DATA_VERSION, emptyData } from '../../store/defaults';
 import { migrate } from '../../store/migrate';
@@ -457,4 +457,21 @@ test('two categories with one name fold into one, keeping the past amounts', () 
   assert.deepEqual(out.spend['2026-11'], { travel: 300_00 });
   assert.equal(out.spend['2026-07'].travel, 150_00);
   assert.equal(mergeSameNames(out), null);
+});
+
+test('goal numbers never round up to a goal that isn’t met', () => {
+  assert.equal(goalPercent(27097 / 68428, 0.4), '39.6%'); // same as the Spending page, not "40%"
+  assert.equal(goalPercent(0.3996, 0.4), '39.9%');
+  assert.equal(goalPercent(0.3999, 0.4), '39.9%');
+  assert.equal(goalPercent(0.4, 0.4), '40%');
+  assert.equal(goalPercent(0.40004, 0.4), '40%');
+  assert.equal(goalPercent(0.4), '40%');
+  assert.equal(goalPercent(0.57), '57%');
+  assert.equal(goalPercent(0.29), '29%');
+  assert.equal(goalPercent(-0.051), '−5.1%');
+  assert.equal(neededPercent(0.432), '44%');
+  assert.equal(neededPercent(0.44), '44%');
+  assert.equal(dollarsUp(40), 100);
+  assert.equal(dollarsUp(200000), 200000);
+  assert.equal(dollarsDown(199960), 199900);
 });

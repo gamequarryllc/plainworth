@@ -154,6 +154,31 @@ export function formatPercent(ratio: number, opts: { signed?: boolean } = {}): s
 }
 
 /**
+ * How far along a goal is, to one decimal like the Spending page ("39.6%"),
+ * dropped when it's ".0" ("40%"). It never rounds up onto or past a goal that
+ * isn't met: 39.96% against 40% reads "39.9%", not "40%".
+ */
+export function goalPercent(ratio: number, goal?: number): string {
+  if (!Number.isFinite(ratio)) return '—';
+  let tenths = Math.round(ratio * 1000);
+  if (goal != null && ratio < goal && tenths >= Math.round(goal * 1000)) tenths = Math.round(goal * 1000) - 1;
+  const body = `${(Math.abs(tenths) / 10).toFixed(1).replace(/\.0$/, '')}%`;
+  return tenths < 0 ? `${MINUS}${body}` : body;
+}
+
+/** A share still needed to reach a goal, rounded up so doing what it says is enough: 43.2% reads "44%". */
+export function neededPercent(ratio: number): string {
+  if (!Number.isFinite(ratio)) return '—';
+  return `${Math.max(0, Math.ceil(ratio * 100 - 1e-6))}%`;
+}
+
+/** Cents rounded up to a whole dollar, for an amount still to go: 40 cents short shows "$1", not "$0". */
+export const dollarsUp = (cents: Cents): Cents => Math.ceil(cents / 100) * 100;
+
+/** Cents rounded down to a whole dollar, for a most-you-can-spend: staying under it is enough. */
+export const dollarsDown = (cents: Cents): Cents => Math.floor(cents / 100) * 100;
+
+/**
  * A part of a whole, like a category's share of spending: whole percents read
  * cleaner in a list than 53.0% beside 7.15%. A sliver that rounds to 0 shows as "<1%".
  */

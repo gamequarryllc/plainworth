@@ -6,7 +6,7 @@ import type { FormatMoney } from '@/hooks/use-money';
 import { PAYOFF_ORDERS } from '@/lib/debts';
 import { MONTHS, MONTHS_SHORT, parseDateKey } from '@/lib/dates';
 import { shownYear, type Month } from '@/lib/insights';
-import { formatPercent, MASK, roundsToZero, tickLabels } from '@/lib/money';
+import { dollarsUp, formatPercent, MASK, roundsToZero, tickLabels } from '@/lib/money';
 import {
   changeYear,
   debtPlan,
@@ -357,7 +357,7 @@ export function MilestonesCard({ lock }: { lock: Lock }) {
     const took = last.took >= 1 ? `, ${formatTook(last.took)} after ${before ? short(before.amount) : 'you started'}` : '';
     sentence = `${short(last.amount)} in ${when}${took}.`;
   } else if (ms.next) {
-    sentence = `${money(ms.next.toGo, { whole: true })} to go to ${short(ms.next.amount)}.`;
+    sentence = `${money(dollarsUp(ms.next.toGo), { whole: true })} to go to ${short(ms.next.amount)}.`;
   } else {
     sentence = `${short(ms.start.amount)} and counting.`;
   }
@@ -378,7 +378,7 @@ export function MilestonesCard({ lock }: { lock: Lock }) {
     rows.push({
       amount: short(ms.next.amount),
       when: ms.next.month ? `About ${shortName(ms.next.month)}` : 'Next',
-      note: `${short(ms.next.toGo)} to go`,
+      note: `${short(dollarsUp(ms.next.toGo))} to go`,
       done: false,
       line: true,
     });

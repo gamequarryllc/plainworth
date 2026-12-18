@@ -1,6 +1,6 @@
 import { dayNumber, formatDate, MONTHS, parseDateKey } from './dates';
 import { growingMix, holdingsOn } from './insights';
-import { formatMoney, MASK } from './money';
+import { dollarsUp, formatMoney, MASK } from './money';
 import { buildSeries, sliceSeries } from './networth';
 import { goalStatus, growthOf, makePlan } from './outlook';
 import { monthTotals, savingsRate } from './spending';
@@ -198,7 +198,7 @@ export function widgetSnapshot(data: Data, today: DateKey, preview = false): Wid
       status: reached ? 'Reached' : onTrack == null ? '' : onTrack ? 'On track' : 'Behind',
       statusTone: reached || onTrack ? 1 : onTrack === false ? -1 : 0,
       reachYear,
-      toGo: goal && !reached && !hidden ? `${whole(goal.amount - current)} to go` : '',
+      toGo: goal && !reached && !hidden ? `${whole(dollarsUp(goal.amount - current))} to go` : '',
     },
     own: {
       total: hidden ? MASK : whole(current),

@@ -6,6 +6,7 @@ import { Row, Section } from '@/components/list';
 import { MiniStepper } from '@/components/mini-stepper';
 import { Screen } from '@/components/screen';
 import { useMoney } from '@/hooks/use-money';
+import { goalPercent } from '@/lib/money';
 import { useToday } from '@/hooks/use-today';
 import { parseDateKey } from '@/lib/dates';
 import { confirm } from '@/lib/dialogs';
@@ -68,7 +69,7 @@ export default function SpendingGoalScreen() {
             />
           }
         />
-        {soFar.kept != null ? <Row title="So Far This Year" value={percent(soFar.kept)} /> : null}
+        {soFar.kept != null ? <Row title="So Far This Year" value={goalPercent(soFar.kept, keep || undefined)} /> : null}
       </Section>
 
       <Section header="Spending" footer="The most to spend in an average month this year. Leave it empty for no limit.">
