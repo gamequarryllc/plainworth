@@ -91,8 +91,9 @@ export function TrendHeader({
   const good = invert ? overall.delta <= 0 : overall.delta >= 0;
   // While dragging, the big number stays put and the point's date and value ride along
   // with the finger (just the date on ranges that need Pro).
-  const tip = (i: number) => {
-    const p = points[i];
+  // Between two entries it reads the day under the finger and the line's value there.
+  const tip = (i: number, between?: { day: number; value: number }) => {
+    const p = between ?? points[i];
     if (!p) return null;
     return { title: scrubLabel(p, today), rows: gated ? [] : [{ value: money(p.value) }] };
   };
@@ -165,7 +166,7 @@ export function TrendHeader({
  * "Nov 1, 2025", or on a day with more than one update, the time it was made:
  * "Nov 1, 2:05 PM" (the year only when it isn't this year, so it fits on one line).
  */
-function scrubLabel(p: SeriesPoint, today: DateKey): string {
+function scrubLabel(p: { day: number; at?: number }, today: DateKey): string {
   const key = keyFromDayNumber(p.day);
   if (p.at == null) return formatDate(key);
   return `${formatDate(key, { year: parseDateKey(key).y !== parseDateKey(today).y })}, ${formatTime(p.at)}`;

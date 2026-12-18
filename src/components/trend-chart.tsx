@@ -73,12 +73,11 @@ export function TrendChart({
 }) {
   const c = useColors();
   const [width, setWidth] = useState(0);
-  const [active, setActive] = useState<number | null>(null);
+  // The finger's x while dragging (the dots and line glide with it), and the month nearest it.
+  const [finger, setFinger] = useState<{ x: number; index: number } | null>(null);
+  const active = finger?.index ?? null;
   const onLayout = (e: LayoutChangeEvent) => setWidth(e.nativeEvent.layout.width);
-  const touch = useScrub(count, width, (i) => {
-    setActive(i);
-    onScrub?.(i);
-  });
+  const touch = useScrub(count, width, setFinger, (i) => onScrub?.(i));
 
   const all = series.flatMap((s) => s.values.filter((v): v is number => v != null));
   if (marker) all.push(marker.value);
@@ -113,9 +112,17 @@ export function TrendChart({
     return d;
   };
 
+  // Where the dots sit: the finger's x, kept within the months, on each line there.
+  const fx = finger ? Math.min(Math.max(finger.x, x(0)), x(Math.max(count - 1, 0))) : null;
+  const dots = fx != null ? series.map((s) => lineY(s.values, fx, x, y)) : [];
   const tipContent = active != null && tip ? tip(active) : null;
-  // Over the highest line at the finger.
-  const tipYs = active != null ? series.map((s) => s.values[active]).filter((v): v is number => v != null).map(y) : [];
+  // Over the highest line at the finger (or at the nearest month, past where the lines end).
+  const lineYs = dots.filter((v): v is number => v != null);
+  const tipYs = lineYs.length
+    ? lineYs
+    : active != null
+      ? series.map((s) => s.values[active]).filter((v): v is number => v != null).map(y)
+      : [];
   const tipY = tipYs.length ? Math.min(...tipYs) : null;
 
   return (
@@ -158,11 +165,11 @@ export function TrendChart({
                 <Circle key={`dot${k}`} cx={x(i)} cy={y(s.values[i]!)} r={4} fill={s.color} stroke={c.card} strokeWidth={1.5} />
               );
             })}
-            {active != null ? (
+            {fx != null ? (
               <>
                 <Line
-                  x1={x(active)}
-                  x2={x(active)}
+                  x1={fx}
+                  x2={fx}
                   y1={0}
                   y2={height}
                   stroke={c.secondary}
@@ -170,9 +177,9 @@ export function TrendChart({
                   strokeDasharray="2,3"
                 />
                 {series.map((s, k) => {
-                  const v = s.values[active];
-                  return v == null ? null : (
-                    <Circle key={`at${k}`} cx={x(active)} cy={y(v)} r={4} fill={s.color} stroke={c.card} strokeWidth={1.5} />
+                  const dy = dots[k];
+                  return dy == null ? null : (
+                    <Circle key={`at${k}`} cx={fx} cy={dy} r={4} fill={s.color} stroke={c.card} strokeWidth={1.5} />
                   );
                 })}
               </>
@@ -201,7 +208,7 @@ export function TrendChart({
             ))
           : null}
         {width > 0 && tipContent && tipY != null ? (
-          <ChartTip content={tipContent} x={x(active!)} y={tipY} width={width} height={height} background={c.card} />
+          <ChartTip content={tipContent} x={fx ?? x(active!)} y={tipY} width={width} height={height} background={c.card} />
         ) : null}
       </View>
       {labels.length ? (
@@ -297,7 +304,12 @@ function placeLabels(labels: TrendLabel[], x: (i: number) => number, width: numb
 }
 
 /** Finger tracking for `TrendChart`, with the same feel as `LineChart`: sideways drags keep the page still. */
-function useScrub(count: number, width: number, onChange: (index: number | null) => void) {
+function useScrub(
+  count: number,
+  width: number,
+  onMove: (finger: { x: number; index: number } | null) => void,
+  onChange: (index: number | null) => void,
+) {
   const lockScroll = useScrollLock();
   const last = useRef<number | null>(null);
   const drag = useRef({ x: 0, y: 0, locked: false, timer: null as ReturnType<typeof setTimeout> | null });
@@ -323,6 +335,7 @@ function useScrub(count: number, width: number, onChange: (index: number | null)
     if (width <= 0 || count < 1) return;
     const ratio = (e.nativeEvent.locationX - PAD_X) / Math.max(width - PAD_X * 2, 1);
     const i = Math.min(count - 1, Math.max(0, Math.round(ratio * (count - 1))));
+    onMove({ x: e.nativeEvent.locationX, index: i });
     if (i === last.current) return;
     if (last.current != null) haptics.selection();
     last.current = i;
@@ -331,6 +344,7 @@ function useScrub(count: number, width: number, onChange: (index: number | null)
   const end = () => {
     unlock();
     last.current = null;
+    onMove(null);
     onChange(null);
   };
   return {

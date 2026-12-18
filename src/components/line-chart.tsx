@@ -4,6 +4,7 @@ import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from '
 import Svg, { Circle, Defs, Line, LinearGradient, Path, Stop } from 'react-native-svg';
 
 import { timeAxis, valueTicks } from '@/lib/axis';
+import { glideAt, glideReading } from '@/lib/glide';
 import { haptics } from '@/lib/haptics';
 import type { SeriesPoint } from '@/lib/networth';
 import { layout, useColors } from '@/theme';
@@ -27,8 +28,11 @@ interface Props {
   formatTick?: (value: number) => string;
   /** Labels for all the gridlines at once, when they need to be told apart from each other. Wins over `formatTick`. */
   formatTicks?: (values: number[]) => string[];
-  /** The date and value shown by the finger while dragging. */
-  tip?: (index: number) => ChartTipContent | null;
+  /**
+   * The date and value shown by the finger while dragging: the nearest entry, and
+   * `between` on a day between two entries (that day and the line's value there).
+   */
+  tip?: (index: number, between?: { day: number; value: number }) => ChartTipContent | null;
   /** When this changes (and when the chart first appears), the line draws in from the left, like a new range loading. */
   reveal?: string | number;
 }
@@ -52,7 +56,8 @@ export function LineChart({ points, color, height = 160, baseline, onScrub, axis
   const drawn = useSharedValue(reveal == null ? 1 : 0);
   const gradientId = `fill${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
   const [width, setWidth] = useState(0);
-  const [active, setActive] = useState<number | null>(null);
+  // The finger's x while dragging; the dot glides along the line under it.
+  const [fingerX, setFingerX] = useState<number | null>(null);
   const last = useRef<number | null>(null);
   const lockScroll = useScrollLock();
   const drag = useRef({ x: 0, y: 0, locked: false, timer: null as ReturnType<typeof setTimeout> | null });
@@ -131,22 +136,18 @@ export function LineChart({ points, color, height = 160, baseline, onScrub, axis
   const left = xs[0];
   const area = xs.length ? `${line}L${xs[xs.length - 1].toFixed(2)},${height}L${(left ?? 0).toFixed(2)},${height}Z` : '';
 
-  // The finger picks the nearest entered point; carried-over ones (a range's
-  // start, or today with nothing entered) only shape the line.
-  const indexAt = (x: number) => {
-    let best: number | null = null;
-    for (let i = 0; i < xs.length; i++) {
-      if (points[i]?.carried) continue;
-      if (best == null || Math.abs(xs[i] - x) < Math.abs(xs[best] - x)) best = i;
-    }
-    return best;
-  };
+  // The dot follows the finger along the line between entered points, like a chart
+  // with a point for every day; carried-over ones (a range's start, or today with
+  // nothing entered) only shape the line.
+  const skip = (i: number) => !!points[i]?.carried;
   const update = (e: GestureResponderEvent) => {
-    const i = indexAt(e.nativeEvent.locationX);
+    const px = e.nativeEvent.locationX;
+    setFingerX(px);
+    const i = glideAt(xs, ys, px, skip)?.nearest ?? null;
     if (i === last.current) return;
+    // A light tick as the dot passes each entry.
     if (last.current != null) haptics.selection();
     last.current = i;
-    setActive(i);
     onScrub?.(i);
   };
   const grant = (e: GestureResponderEvent) => {
@@ -169,7 +170,7 @@ export function LineChart({ points, color, height = 160, baseline, onScrub, axis
   const end = () => {
     unlock();
     last.current = null;
-    setActive(null);
+    setFingerX(null);
     onScrub?.(null);
   };
   const touch = onScrub
@@ -184,11 +185,13 @@ export function LineChart({ points, color, height = 160, baseline, onScrub, axis
       }
     : null;
 
-  const activeX = active != null ? xs[active] : null;
-  const activeY = active != null ? ys[active] : null;
-  const activeDay = active != null ? points[active]?.day : undefined;
-  const dim = active != null;
-  const tipContent = active != null && tip ? tip(active) : null;
+  const at = fingerX != null ? glideAt(xs, ys, fingerX, skip) : null;
+  const activeX = at?.x ?? null;
+  const activeY = at?.y ?? null;
+  const reading = at ? glideReading(points, at) : null;
+  const activeDay = reading ? (reading.between?.day ?? points[reading.index]?.day) : undefined;
+  const dim = at != null;
+  const tipContent = reading && tip ? tip(reading.index, reading.between) : null;
   const labels =
     axis && points.length > 1
       ? timeAxis(points[0].day, points[points.length - 1].day, plotW).map((l) => ({ ...l, x: l.x + gutter }))
