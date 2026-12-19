@@ -1,0 +1,4 @@
+Gráficas más fluidas y números de metas más precisos.
+
+• Al deslizar el dedo por una gráfica, el punto se mueve con suavidad y muestra el valor de cada día intermedio.
+• El progreso de una meta ya no se redondea hacia arriba, así que solo aparece como cumplida cuando de verdad la alcanzas.

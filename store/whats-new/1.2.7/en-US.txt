@@ -1,0 +1,4 @@
+Smoother charts and more honest goal numbers.
+
+• Dragging across a chart now glides smoothly, showing the value for every day in between.
+• Goal progress never rounds up, so a goal only shows as met once you've truly reached it.
