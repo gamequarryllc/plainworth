@@ -1,8 +1,8 @@
 import { Stack, useGlobalSearchParams, useNavigation, useRoute } from 'expo-router';
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import {
+  Dimensions,
   Keyboard,
-  LayoutAnimation,
   Platform,
   RefreshControl,
   StyleSheet,
@@ -112,7 +112,8 @@ export function Screen({ title, large, left, right: rightItems, children, scroll
       scrolledOnce.value = true;
     },
   });
-  const keyboardRoom = useKeyboardRoom(!!form && scroll, scrollRef, scrollY);
+  const roomRef = useRef<HostInstance>(null);
+  const keyboardRoom = useKeyboardRoom(!!form && scroll, scrollRef, scrollY, roomRef);
   const collapsing = !!collapse && scroll;
   const contentRef = useRef<HostInstance>(null);
   const heroTop = useSharedValue(-1);
@@ -212,7 +213,7 @@ export function Screen({ title, large, left, right: rightItems, children, scroll
                 {children}
               </LayoutAnimationConfig>
             </View>
-            {keyboardRoom > 0 ? <View style={{ height: keyboardRoom }} /> : null}
+            {keyboardRoom > 0 ? <View ref={roomRef} collapsable={false} style={{ height: keyboardRoom }} /> : null}
           </Animated.ScrollView>
           <TopCover inset={inset} collapsedLarge={!!large && !!title} />
           </PageScrollContext.Provider>
@@ -268,22 +269,30 @@ function useTapToTop(enabled: boolean, scrollRef: AnimatedRef<Animated.ScrollVie
  * Space under a form for the keyboard, so every field can be scrolled above
  * it, and a scroll that brings the field being typed in into view when the
  * keyboard would cover it. iOS only: Android resizes the window instead.
+ *
+ * When the keyboard goes away the page first scrolls itself back within its
+ * real end, along with the keyboard, and only then drops the space. Dropping
+ * the space while scrolled into it made iOS snap the page back without telling
+ * the docked number, which hung halfway down the page for a moment (Dec 19).
  */
 function useKeyboardRoom(
   enabled: boolean,
   scrollRef: RefObject<ScrollViewInstance | null>,
   scrollY: SharedValue<number>,
+  roomRef: RefObject<HostInstance | null>,
 ): number {
   const navigation = useNavigation();
   const insets = useSafeAreaInsets();
   const [room, setRoom] = useState(0);
   const bottomInset = insets.bottom;
+  const open = useRef(false);
 
   useEffect(() => {
     if (!enabled || Platform.OS !== 'ios') return;
     // Only the screen in front reacts, not one waiting under a sheet.
     const subs = [
       Keyboard.addListener('keyboardWillShow', (e) => {
+        open.current = true;
         if (navigation.isFocused()) setRoom(Math.max(0, e.endCoordinates.height - bottomInset));
       }),
       Keyboard.addListener('keyboardDidShow', (e) => {
@@ -294,19 +303,31 @@ function useKeyboardRoom(
           if (covered > 0) scrollRef.current?.scrollTo({ y: scrollY.get() + covered, animated: true });
         });
       }),
-      Keyboard.addListener('keyboardWillHide', (e) => {
-        // Shrink along with the keyboard. A sheet that's closing just lets go.
-        if (e.duration && navigation.isFocused()) {
-          LayoutAnimation.configureNext({
-            duration: e.duration,
-            update: { duration: e.duration, type: LayoutAnimation.Types[e.easing] ?? LayoutAnimation.Types.keyboard },
+      Keyboard.addListener('keyboardWillHide', () => {
+        open.current = false;
+        const view = scrollRef.current;
+        const spacer = roomRef.current;
+        if (!view || !spacer || !navigation.isFocused()) return;
+        // How far the page is scrolled past where it will end once the space is gone.
+        view.measureInWindow((_x, viewY, _w, viewH) => {
+          spacer.measureInWindow((_sx, spacerY) => {
+            const viewBottom = viewY + viewH;
+            // iOS keeps the page's end clear of the home indicator when the page reaches it.
+            const clear = Math.max(0, viewBottom - (Dimensions.get('window').height - bottomInset));
+            const end = spacerY + styles.content.paddingBottom;
+            const over = viewBottom - clear - end;
+            if (over > 0) scrollRef.current?.scrollTo({ y: scrollY.get() - over, animated: true });
           });
-        }
-        setRoom(0);
+        });
+      }),
+      Keyboard.addListener('keyboardDidHide', () => {
+        // The page is back within its end by now, so the space goes without moving anything.
+        // (Not if the keyboard already came back for another field.)
+        if (!open.current) setRoom(0);
       }),
     ];
     return () => subs.forEach((s) => s.remove());
-  }, [enabled, navigation, bottomInset, scrollRef, scrollY]);
+  }, [enabled, navigation, bottomInset, scrollRef, scrollY, roomRef]);
 
   return room;
 }
