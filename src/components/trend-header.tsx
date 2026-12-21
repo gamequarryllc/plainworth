@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { Pressable, StyleSheet } from 'react-native';
 
 import { dayNumber, formatDate, formatTime, keyFromDayNumber, parseDateKey } from '@/lib/dates';
@@ -65,28 +65,15 @@ export function TrendHeader({
   const animated = useAnimatedNumber(current);
   const collapse = useCollapse();
   // Without Pro, dragging reads exact values only on All. Other ranges show a
-  // small hint instead, which stays a few seconds after the finger lifts so it can be tapped.
+  // small hint instead, only while the finger is on the chart.
   // The sample shows everything Pro has, so it can be tried before buying.
   const sample = useSamplePage();
   const pro = usePro() || sample;
   const gated = range !== 'ALL' && !pro;
-  const [hint, setHint] = useState(false);
-  const hintTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const clearHintTimer = () => {
-    if (hintTimer.current) clearTimeout(hintTimer.current);
-    hintTimer.current = null;
-  };
-  useEffect(() => clearHintTimer, []);
-  const onScrub = (i: number | null) => {
-    setScrub(i);
-    if (!gated) return;
-    clearHintTimer();
-    setHint(true);
-    if (i == null) hintTimer.current = setTimeout(() => setHint(false), HINT_MS);
-  };
+  const onScrub = (i: number | null) => setScrub(i);
 
   const points = sliceSeries(series, range, today, { toToday: false });
-  const showHint = gated && (scrub != null || hint);
+  const showHint = gated && scrub != null;
   const overall = seriesChange(points);
   const good = invert ? overall.delta <= 0 : overall.delta >= 0;
   // While dragging, the big number stays put and the point's date and value ride along
@@ -172,8 +159,6 @@ function scrubLabel(p: { day: number; at?: number }, today: DateKey): string {
   return `${formatDate(key, { year: parseDateKey(key).y !== parseDateKey(today).y })}, ${formatTime(p.at)}`;
 }
 
-/** How long the Pro hint stays after the finger lifts. */
-const HINT_MS = 4000;
 
 /**
  * "Past 6 Months", unless tracking started more recently than that, in which
