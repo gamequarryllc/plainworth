@@ -19,9 +19,14 @@ export interface SeriesPoint {
   /**
    * A value carried over to a date with no entry (the start of a range, or
    * today), so the line spans the range. Dragging the chart skips it, so it
-   * never reads as a balance entered on that date.
+   * never reads as a balance entered on that date (except `rangeStart`).
    */
   carried?: boolean;
+  /**
+   * The carried value at the start of the range: the balance as of that date.
+   * The finger can reach it, so dragging runs all the way to the left edge.
+   */
+  rangeStart?: boolean;
 }
 
 /**
@@ -265,7 +270,7 @@ export function sliceSeries(
       if (p.day <= start) before = p;
       else out.push(p);
     }
-    if (before) out.unshift({ day: start, value: before.value, carried: true });
+    if (before) out.unshift({ day: start, value: before.value, carried: true, rangeStart: true });
   }
   const last = out[out.length - 1];
   const entered = out.some((p) => !p.carried);

@@ -156,6 +156,7 @@ test('the big chart ends at the last entry instead of a new month with nothing e
   // The range start is carried too.
   const threeMonths = sliceSeries(series, '3M', '2026-04-01', { toToday: false });
   assert.equal(threeMonths[0].carried, true);
+  assert.equal(threeMonths[0].rangeStart, true);
   // A range with nothing entered in it still shows a flat line to today.
   const quiet = sliceSeries(series, '1M', '2026-05-15', { toToday: false });
   assert.deepEqual(quiet.map((p) => p.value), [140_00, 140_00]);

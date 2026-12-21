@@ -137,9 +137,11 @@ export function LineChart({ points, color, height = 160, baseline, onScrub, axis
   const area = xs.length ? `${line}L${xs[xs.length - 1].toFixed(2)},${height}L${(left ?? 0).toFixed(2)},${height}Z` : '';
 
   // The dot follows the finger along the line between entered points, like a chart
-  // with a point for every day; carried-over ones (a range's start, or today with
-  // nothing entered) only shape the line.
-  const skip = (i: number) => !!points[i]?.carried;
+  // with a point for every day, from the range's left edge to the newest entry.
+  // Other carried-over points (today with nothing entered) only shape the line,
+  // and a range with no entry of its own has nothing to read.
+  const entered = points.some((p) => !p.carried);
+  const skip = (i: number) => !entered || (!!points[i]?.carried && !points[i]?.rangeStart);
   const update = (e: GestureResponderEvent) => {
     const px = e.nativeEvent.locationX;
     setFingerX(px);
