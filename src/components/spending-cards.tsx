@@ -36,9 +36,11 @@ export function WhereItWentCard({ lock }: { lock: Lock }) {
   const when = year === thisYear ? "this year" : `in ${year}`;
   const openCategory = (id: string) =>
     router.push({ pathname: "/insights/category", params: { id } });
+  const topShare = sharePercents(sp.categories.map((x) => x.share))[0];
   return (
     <InsightCard
       label="Where It Went"
+      stat={{ value: topShare, line: `went to ${top.category.name} ${when}` }}
       sentence={lock.text(
         `${top.category.name} took ${sharePercents(sp.categories.map((x) => x.share))[0]} of your spending ${when}.`,
         "See where every dollar went, by category.",

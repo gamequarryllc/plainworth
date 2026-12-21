@@ -14,6 +14,7 @@ import {
   DebtFreeCard,
   MilestonesCard,
   MonthlyChangeCard,
+  NetWorthSummary,
   useDebtPlan,
   useMoverYears,
 } from "@/components/progress-cards";
@@ -28,7 +29,9 @@ import { Row, Section } from "@/components/list";
 import { SampleBanner, SampleData, startNetWorth, startSpending, useSampleGuard } from "@/components/sample";
 import { Screen } from "@/components/screen";
 import { Pinned } from "@/components/pinned";
+import { PageSummary } from "@/components/page-summary";
 import { Segmented } from "@/components/segmented";
+import { StatTiles, type Tile } from "@/components/stat-tiles";
 import { StackedBars, useCategoryColors } from "@/components/stacked-bars";
 import { moreButton, useTabButtons } from "@/components/tab-buttons";
 import { Text } from "@/components/text";
@@ -245,7 +248,7 @@ function NetWorth({ filled }: { filled?: boolean }) {
   // Every card shows from the start. One without the history it needs yet is
   // drawn from the sample, blurred, with what it's waiting for.
   return (
-    <CardGrid lead={!some && !preview ? 2 : 1}>
+    <CardGrid lead={(!some && !preview ? 1 : 0) + (some ? 1 : 0)}>
       {!some && !preview ? (
         <Section footer="No balances entered yet.">
           {accounts.length === 0 ? (
@@ -258,6 +261,7 @@ function NetWorth({ filled }: { filled?: boolean }) {
           ) : null}
         </Section>
       ) : null}
+      {some ? <NetWorthTop /> : null}
       <Waiting needs={some ? null : "Needs a balance"}>
         <MonthlyChange />
       </Waiting>
@@ -284,6 +288,9 @@ function NetWorth({ filled }: { filled?: boolean }) {
 }
 
 // The cards below read the store they're in: your own, or the sample while they wait.
+function NetWorthTop() {
+  return <NetWorthSummary lock={useLock()} />;
+}
 function MonthlyChange() {
   return <MonthlyChangeCard lock={useLock()} />;
 }
@@ -405,6 +412,19 @@ function DistributionCard() {
         ? `${whole(total)}, about the same as ${since}.`
         : `${whole(total)}, ${diff > 0 ? "up" : "down"} ${whole(Math.abs(diff))} since ${since}.`;
   }
+  // The big number: net worth at the shown bar, and how it moved.
+  const shownTotal = totalAt(at);
+  const fromAt = at === last ? 0 : at > 0 ? at - 1 : null;
+  const moved = fromAt != null && at > 0 ? shownTotal - totalAt(fromAt) : null;
+  const distStat = {
+    value: whole(shownTotal),
+    line:
+      moved == null
+        ? `in ${periodName(d.periods[at])}`
+        : Math.abs(moved) < Math.max(Math.abs(totalAt(fromAt!)) * 0.01, 100_00)
+          ? `about the same as ${periodName(d.periods[fromAt!])}`
+          : `${moved > 0 ? "up" : "down"} ${whole(Math.abs(moved))} ${at === last ? "since" : "from"} ${periodName(d.periods[fromAt!])}`,
+  };
   // A tapped bar: that period's net worth and how it moved from the one before.
   if (picked != null && picked <= last) {
     const now = totalAt(picked);
@@ -429,6 +449,7 @@ function DistributionCard() {
   return (
     <InsightCard
       label="Distribution Over Time"
+      stat={distStat}
       sentence={lock.text(
         sentence,
         "See how what you own is split across cash, investments and more, and how that mix has shifted.",
@@ -718,6 +739,7 @@ function HeadedCard({
         sentence,
         "See what your net worth could be in 1 to 30 years, in today’s money, and set a goal like $1M by 50.",
       )}
+      stat={{ value: whole(headline), line: `${unit}, in today’s money`, detail: sentence }}
       {...lock.card}
       note={note}
     >
@@ -727,26 +749,6 @@ function HeadedCard({
         onChange={setHorizon}
         style={styles.horizon}
       />
-      <View style={styles.bigRow}>
-        <Text variant="title2" weight="700" rounded tabular numberOfLines={1}>
-          {whole(headline)}
-        </Text>
-        <Text
-          variant="subheadline"
-          color="secondary"
-          numberOfLines={1}
-          style={styles.bigUnit}
-        >
-          {unit}
-        </Text>
-      </View>
-      <Text
-        variant="footnote"
-        color="secondary"
-        style={styles.todays}
-      >
-        In today’s money
-      </Text>
       <TrendKey
         items={[
           { label: "Your net worth", color: c.up },
@@ -1020,11 +1022,62 @@ function Spending({ filled }: { filled?: boolean }) {
       </CardGrid>
     );
   }
+  const top =
+    lastIndex(soFar) >= 0 ? (
+      <SpendingSummary key="top" year={year} soFar={soFar} lastYear={spentSoFar(data, year - 1, today)} sp={sp} />
+    ) : null;
   return (
-    <CardGrid>
+    <CardGrid lead={top ? 1 : 0}>
+      {top}
       {cards}
       {fundCard}
     </CardGrid>
+  );
+}
+
+/**
+ * The top of Insights › Spending: what the year has added up to, the latest
+ * month and how it compares with last year, then three figures from the cards
+ * below (a month on average, the share kept, the biggest category).
+ */
+function SpendingSummary({
+  year,
+  soFar,
+  lastYear,
+  sp,
+}: {
+  year: number;
+  soFar: (number | null)[];
+  lastYear: (number | null)[];
+  sp: ReturnType<typeof spendingYear>;
+}) {
+  const lock = useLock();
+  const whole = (cents: number) => lock.money(cents, { whole: true });
+  const compared = compareYears(soFar, lastYear);
+  if (!compared) return null;
+  const { last, then } = compared;
+  const total = soFar[last]!;
+  const month = sp?.spent[last] ?? null;
+  const parts: { text: string; color?: "up" | "down" | "secondary" }[] = [];
+  if (month != null) parts.push({ text: `${whole(month)} in ${MONTHS[last]}` });
+  if (then != null && !lock.locked) {
+    const diff = total - then;
+    parts.push(
+      Math.abs(diff) <= then * 0.03
+        ? { text: "same as last year" }
+        : { text: `${whole(Math.abs(diff))} ${diff < 0 ? "less" : "more"} than last year`, color: diff < 0 ? "up" : "down" },
+    );
+  }
+  const tiles: Tile[] = [];
+  if (sp) tiles.push({ label: "Monthly Avg", value: whole(sp.monthly) });
+  if (sp?.rate != null)
+    tiles.push({ label: "Kept", value: lock.locked ? "••%" : goalPercent(sp.rate), color: sp.rate > 0 ? "up" : sp.rate < 0 ? "down" : "text" });
+  const topCat = sp?.categories[0];
+  if (topCat) tiles.push({ label: "Top Category", value: topCat.category.name });
+  return (
+    <PageSummary label={`Spent in ${year}`} value={whole(total)} parts={parts}>
+      {tiles.length > 1 ? <StatTiles tiles={tiles} boxed /> : null}
+    </PageSummary>
   );
 }
 
@@ -1088,6 +1141,7 @@ function EmergencyFundCard() {
   return (
     <InsightCard
       label="Emergency Fund"
+      stat={{ value: formatMonths(covered), line: `of ${goal} months covered`, color: covered >= goal ? "up" : "text" }}
       sentence={lock.text(
         `${formatMonths(covered)} of ${goal} months covered.`,
         "See how many months your savings would cover.",
@@ -1164,6 +1218,8 @@ function SpentYearCard({
 
   // With last year to compare, the sentence is only the difference: each
   // year's total is printed on its line. Alone, the sentence carries the total.
+  const spentWhen = from === 0 ? "spent this year" : from === last ? `spent in ${MONTHS[last]}` : `spent since ${MONTHS[from]}`;
+  let detail: string | null = null;
   let sentence: string;
   if (then != null) {
     const diff = value - then;
@@ -1179,7 +1235,11 @@ function SpentYearCard({
   const tagged = then != null && !lock.locked && !hidden;
   const g = goal ? yearGoals(data, goal, year, today) : null;
   const said = goal && g ? goalSentence(goal, g, whole) : null;
-  if (said) sentence += ` ${said}`;
+  if (then != null) detail = sentence;
+  if (said) {
+    sentence += ` ${said}`;
+    detail = detail ? `${detail} ${said}` : said;
+  }
 
   const limit = goal?.limit;
   const limitLine =
@@ -1218,6 +1278,7 @@ function SpentYearCard({
   return (
     <InsightCard
       label="This Year vs Last Year"
+      stat={{ value: whole(value), line: spentWhen, detail }}
       sentence={lock.text(
         sentence,
         `See whether you’re spending more or less than you did by this point in ${year - 1}.`,
@@ -1381,11 +1442,6 @@ const styles = StyleSheet.create({
     marginHorizontal: 0,
     marginBottom: 12,
   },
-  bigRow: {
-    flexDirection: "row",
-    alignItems: "baseline",
-    marginBottom: 8,
-  },
   mixList: {
     marginTop: 16,
     gap: 8,
@@ -1411,15 +1467,7 @@ const styles = StyleSheet.create({
     minWidth: 92,
     textAlign: "right",
   },
-  bigUnit: {
-    flexShrink: 1,
-    marginLeft: 5,
-  },
   waitLine: { marginTop: 12 },
-  todays: {
-    marginTop: -6,
-    marginBottom: 10,
-  },
   goal: {
     marginTop: 16,
     gap: 8,

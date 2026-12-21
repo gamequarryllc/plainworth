@@ -3,6 +3,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { layout, useColors } from '@/theme';
 
+import { CARD_INSET, CARD_RADIUS } from './insight-card';
 import { Text } from './text';
 
 export interface Tile {
@@ -12,15 +13,18 @@ export interface Tile {
   color?: 'up' | 'down' | 'text';
 }
 
-/** Two or three small figures side by side in one edge-to-edge strip, split by hairlines. */
-export function StatTiles({ tiles }: { tiles: Tile[] }) {
+/**
+ * Two or three small figures side by side in one strip, split by hairlines.
+ * Edge to edge, or `boxed`: inset and rounded like the Insights cards.
+ */
+export function StatTiles({ tiles, boxed }: { tiles: Tile[]; boxed?: boolean }) {
   const c = useColors();
   return (
-    <View style={[styles.row, { backgroundColor: c.card, borderColor: c.separator }]}>
+    <View style={[styles.row, { backgroundColor: c.card, borderColor: c.separator }, boxed && styles.boxed]}>
       {tiles.map((t, i) => (
         <Fragment key={t.label}>
           {i > 0 ? <View style={[styles.divider, { backgroundColor: c.separator }]} /> : null}
-          <View style={styles.tile}>
+          <View style={[styles.tile, boxed && styles.boxedTile]}>
             <Text variant="footnote" color="secondary" weight="500">
               {t.label}
             </Text>
@@ -51,6 +55,17 @@ const styles = StyleSheet.create({
     paddingHorizontal: layout.margin,
     paddingVertical: 10,
     gap: 1,
+  },
+  boxed: {
+    marginTop: 4,
+    marginHorizontal: CARD_INSET,
+    borderRadius: CARD_RADIUS,
+    borderCurve: 'continuous',
+    borderTopWidth: 0,
+    borderBottomWidth: 0,
+  },
+  boxedTile: {
+    paddingHorizontal: 12,
   },
   divider: {
     width: StyleSheet.hairlineWidth,

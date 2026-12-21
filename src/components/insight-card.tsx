@@ -9,10 +9,15 @@ import { ProBadge } from './pro-badge';
 import { Text } from './text';
 import { useCardShape } from './wide';
 
+/** Insights cards: inset and rounded like the account rows, a little apart. */
+export const CARD_INSET = 10;
+export const CARD_GAP = 10;
+export const CARD_RADIUS = 16;
+
 /**
- * One finding, the way Health shows its highlights: a small label, one short
- * sentence that says what happened, and a chart that shows it. Small print
- * waits behind an (i) by the label. With `onPress`, a chevron by the label
+ * One finding, in a rounded box like the account rows: a title, the one number
+ * that answers it (or a short sentence), and a chart that shows it. Small print
+ * waits behind an (i) by the title. With `onPress`, a chevron by the title
  * says there's more to see.
  */
 export function InsightCard({
@@ -23,17 +28,16 @@ export function InsightCard({
   onPress,
   locked,
   waiting,
-  headline,
+  stat,
   accessory,
 }: {
   label: string;
   sentence: string;
   /**
-   * Makes it the page's headline: no card around it, and instead of the
-   * sentence, one big amount with a short line under it. The sentence still
-   * shows while it's locked or waiting.
+   * The card's answer as one big number with a short line beside it, in place
+   * of the sentence. The sentence still shows while it's locked or waiting.
    */
-  headline?: { value: string; color?: 'up' | 'down' | 'text'; line?: ReactNode };
+  stat?: { value: string; color?: 'up' | 'down' | 'text'; line?: ReactNode; detail?: string | null };
   /** Small print on how it's figured, shown when the (i) is tapped. */
   note?: string | null;
   children?: ReactNode;
@@ -50,19 +54,13 @@ export function InsightCard({
   const dark = useColorScheme() === 'dark';
   const [open, setOpen] = useState(false);
   const covered = locked || waiting != null;
-  const hero = headline && !covered ? headline : null;
-  const frame = hero
-    ? [styles.card, styles.hero, { backgroundColor: c.background }]
-    : [styles.card, { backgroundColor: c.card, borderColor: c.separator }, shape];
+  const hero = stat && !covered ? stat : null;
+  const frame = [styles.card, { backgroundColor: c.card }, shape && styles.wide];
   const content = (
     <>
       <View style={styles.labelRow}>
-        <Text
-          variant="footnote"
-          weight="600"
-          color="secondary"
-          style={[styles.label, hero && styles.heroLabel]}>
-          {hero ? label.toUpperCase() : label}
+        <Text variant="callout" weight="600" style={styles.label} numberOfLines={1}>
+          {label}
         </Text>
         {locked ? <ProBadge /> : null}
         {accessory && !covered ? accessory : null}
@@ -79,25 +77,29 @@ export function InsightCard({
         {onPress ? <Icon name="chevron.right" size={12} weight="semibold" color={c.tertiary} /> : null}
       </View>
       {hero ? (
-        <>
+        <View style={styles.stat}>
           <Text
             rounded
             tabular
             color={hero.color ?? 'text'}
             numberOfLines={1}
-            adjustsFontSizeToFit
             maxFontSizeMultiplier={1.2}
-            style={styles.heroValue}>
+            style={styles.statValue}>
             {hero.value}
           </Text>
           {hero.line ? (
-            <Text variant="subheadline" color="secondary" numberOfLines={2}>
+            <Text variant="subheadline" color="secondary" numberOfLines={2} style={styles.statLine}>
               {hero.line}
             </Text>
           ) : null}
-        </>
+          {hero.detail ? (
+            <Text variant="subheadline" color="secondary" style={styles.detail}>
+              {hero.detail}
+            </Text>
+          ) : null}
+        </View>
       ) : (
-        <Text variant="headline" style={styles.sentence}>
+        <Text variant="subheadline" color="secondary" style={styles.sentence}>
           {sentence}
         </Text>
       )}
@@ -138,12 +140,19 @@ export function InsightCard({
 }
 
 const styles = StyleSheet.create({
+  // A rounded box inset from the screen's edges, like the account rows.
   card: {
-    marginTop: 12,
+    marginTop: CARD_GAP,
+    marginHorizontal: CARD_INSET,
     paddingHorizontal: layout.margin,
-    paddingVertical: 16,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderBottomWidth: StyleSheet.hairlineWidth,
+    paddingVertical: 14,
+    borderRadius: CARD_RADIUS,
+    borderCurve: 'continuous',
+    overflow: 'hidden',
+  },
+  // On a wide page the column already insets it.
+  wide: {
+    borderWidth: 0,
   },
   labelRow: {
     flexDirection: 'row',
@@ -154,22 +163,26 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   sentence: {
-    marginTop: 4,
+    marginTop: 2,
   },
-  // The headline sits on the page itself, flush under the tabs.
-  hero: {
-    marginTop: 0,
-    paddingTop: 12,
-    borderTopWidth: 0,
-    borderBottomWidth: 0,
+  stat: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    flexWrap: 'wrap',
+    columnGap: 8,
+    marginTop: 2,
   },
-  heroLabel: {
-    letterSpacing: 0.4,
-  },
-  heroValue: {
-    fontSize: 44,
-    lineHeight: 52,
+  statValue: {
+    fontSize: 26,
+    lineHeight: 32,
     fontWeight: '700',
+  },
+  statLine: {
+    flexShrink: 1,
+  },
+  detail: {
+    width: '100%',
+    marginTop: 2,
   },
   body: {
     marginTop: 14,
@@ -177,8 +190,8 @@ const styles = StyleSheet.create({
   // Out to the card's edges, so the blur has no visible border.
   blur: {
     position: 'absolute',
-    top: -8,
-    bottom: -8,
+    top: -14,
+    bottom: -14,
     left: -layout.margin,
     right: -layout.margin,
   },
