@@ -1,0 +1,3 @@
+Corrección en las gráficas.
+
+• En el rango de 1M, ahora puedes deslizar el dedo hasta el borde izquierdo de la gráfica.

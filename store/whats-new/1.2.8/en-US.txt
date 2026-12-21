@@ -1,0 +1,3 @@
+Chart fix.
+
+• Dragging across a chart on the 1M range now reaches all the way to the left edge.
