@@ -62,9 +62,12 @@ export function IncomeSources({
       />
     );
   };
+  const top = totals[0];
+  const topShare = sharePercents(totals.map((t) => t.share))[0];
   return (
     <InsightCard
       label="Income"
+      stat={masked ? undefined : { value: money(sum, { whole: true }), line: `earned ${when}, ${topShare} from ${top.category.name}` }}
       sentence={sentence(
         `You earned ${money(sum, { whole: true })} ${when}.`,
         'See what you earned this year, by source.',

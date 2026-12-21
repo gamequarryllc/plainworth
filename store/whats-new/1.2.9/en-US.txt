@@ -1,0 +1,6 @@
+A cleaner Insights.
+
+• Insights opens with a summary of where you stand: net worth or spending, this month, and your pace, next milestone and debt-free date.
+• Every chart sits in its own card, led by the one number that matters most.
+• A new Plainworth Pro page that shows what you get.
+• Charts: the Pro hint goes away when you lift your finger.

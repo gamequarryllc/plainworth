@@ -33,6 +33,19 @@ export interface WhatsNewRelease {
  */
 export const RELEASES: WhatsNewRelease[] = [
   {
+    version: '1.2.9',
+    items: [
+      {
+        kind: 'changed',
+        where: 'Insights',
+        title: 'A Cleaner Insights',
+        text: 'A summary of where you stand at the top, and every chart in its own card, led by the number that matters most.',
+        picture: 'monthly-change',
+        pro: true,
+      },
+    ],
+  },
+  {
     version: '1.2.4',
     items: [
       {

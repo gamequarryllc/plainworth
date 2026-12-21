@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { useToday } from '@/hooks/use-today';
@@ -29,6 +29,8 @@ import { ClimbChart } from './climb-chart';
 import { DebtChart } from './debt-chart';
 import { InsightCard } from './insight-card';
 import { Sparkline } from './sparkline';
+import { StatTiles, type Tile } from './stat-tiles';
+import { PageSummary } from './page-summary';
 import { ViewMenu } from './view-menu';
 import type { ViewOption } from './view-menu.types';
 import { YearPager } from './year-pager';
@@ -91,9 +93,58 @@ export function useDebtPlan(): DebtPlan | null {
 }
 
 /**
- * The Net Worth page's headline: how much net worth moved this month, big,
- * with where it stands and last month under it. The bars below show each
- * month; tap one to make it the headline. A past year leads with its total.
+ * The top of Insights › Net Worth: where net worth stands, how it moved this
+ * month and this year, and three numbers from the cards below (pace, the next
+ * milestone, the debt-free date) so the page reads as one picture.
+ */
+export function NetWorthSummary({ lock }: { lock: Lock }) {
+  const money = lock.money;
+  const today = useToday();
+  const thisYear = parseDateKey(today).y;
+  const history = useNetWorthHistory();
+  const plan = useDebtPlan();
+  if (!history.length) return null;
+  const now = history[history.length - 1];
+  const signed = (cents: number) => (roundsToZero(cents) ? money(0, { whole: true }) : money(cents, { whole: true, signed: true }));
+  const short = (cents: number) => money(cents, { whole: true, compact: true });
+  const tone = (cents: number) => (roundsToZero(cents) ? 'text' : cents > 0 ? 'up' : 'down') as 'up' | 'down' | 'text';
+  const year = history.filter((m) => m.year === thisYear).reduce((s, m) => s + m.change, 0);
+  const pace = netWorthPace(history);
+  const ms = milestones(history, pace?.perMonth ?? null);
+
+  const tiles: Tile[] = [];
+  tiles.push(
+    pace
+      ? { label: 'Monthly Pace', value: pace.perMonth === 0 ? short(0) : money(pace.perMonth, { whole: true, compact: true, signed: true }), color: tone(pace.perMonth) }
+      : { label: 'This Year', value: signed(year), color: tone(year) },
+  );
+  if (ms?.next) {
+    tiles.push({ label: 'Next Milestone', value: short(ms.next.amount), detail: ms.next.month ? `About ${shortName(ms.next.month)}` : undefined });
+  }
+  if (plan?.payoff) tiles.push({ label: 'Debt-Free', value: lock.locked ? MASK : shortName(plan.payoff) });
+  else if (plan) tiles.push({ label: 'Owed', value: short(plan.owed) });
+  else {
+    const last12 = history.slice(-12).reduce((s, m) => s + m.change, 0);
+    tiles.push({ label: '12 Months', value: signed(last12), color: tone(last12) });
+  }
+
+  return (
+    <PageSummary
+      label="Net Worth"
+      value={money(now.end, { whole: true })}
+      parts={[
+        { text: `${signed(now.change)} ${now.finished ? MONTHS[now.month - 1] : `in ${MONTHS[now.month - 1]}`}`, color: tone(now.change) },
+        ...(now.year === thisYear && history.some((m) => m.year === thisYear && (m.month !== now.month)) ? [{ text: `${signed(year)} this year`, color: tone(year) }] : []),
+      ]}>
+      {tiles.length > 1 ? <StatTiles tiles={tiles.slice(0, 3)} boxed /> : null}
+    </PageSummary>
+  );
+}
+
+/**
+ * How much net worth moved this month, big, with the average beside it. The
+ * bars below show each month; tap one to make it the number. A past year
+ * leads with its total.
  */
 export function MonthlyChangeCard({ lock }: { lock: Lock }) {
   const money = lock.money;
@@ -120,34 +171,18 @@ export function MonthlyChangeCard({ lock }: { lock: Lock }) {
   let label: string;
   let value: string;
   let color: 'up' | 'down' | 'text';
-  let line: ReactNode = null;
   if (focus) {
     label = `${nameOf(focus)}${focus.finished ? '' : ' so far'}`;
     value = signed(focus.change);
     color = tone(focus.change);
-    const at = history.findIndex((m) => m.year === focus.year && m.month === focus.month);
-    const before = at > 0 ? history[at - 1] : null;
-    line = (
-      <>
-        {focus.finished ? 'Ended at ' : 'Net worth '}
-        {whole(focus.end)}
-        {before && !tapped ? (
-          <>
-            {` · ${MONTHS[before.month - 1]} `}
-            <Text variant="subheadline" color={tone(before.change)}>
-              {signed(before.change)}
-            </Text>
-          </>
-        ) : null}
-      </>
-    );
   } else {
     const total = y.months.reduce((s, m) => s + (m?.change ?? 0), 0);
     label = String(year);
     value = signed(total);
     color = tone(total);
-    line = y.average != null && y.counted >= 2 ? `${signed(y.average)} a month on average` : null;
   }
+  const avg = y.average != null && y.counted >= 3 && !tapped && focus ? ` · ${signed(y.average)} avg` : '';
+  const line = tapped ? `${label} · ended at ${whole(tapped.end)}` : `${label}${avg}`;
   const sentence = `${label}: ${value}.`;
   const barsOf = (ym: ReturnType<typeof changeYear>): ChangeBar[] =>
     ym.months.map((m, i) => ({
@@ -171,7 +206,7 @@ export function MonthlyChangeCard({ lock }: { lock: Lock }) {
       label="Monthly Change"
       sentence={lock.text(sentence, 'See how much your net worth went up or down each month.')}
       note={`How much your net worth went up or down this month. A new account counts from its first balance, so adding one isn’t growth. ${CHANGE_NOTES[view]}`}
-      headline={{ value, color, line }}
+      stat={{ value, color, line }}
       accessory={
         <ViewMenu
           title="Show As"
@@ -283,10 +318,14 @@ export function DebtFreeCard({ lock }: { lock: Lock }) {
   const orderName = PAYOFF_ORDERS.find((o) => o.key === order)?.title;
   const shown = plan.debts.slice(0, 5);
 
+  const stat = plan.payoff
+    ? { value: shortName(plan.payoff), line: 'at your pace', detail: next && plan.debts.length > 1 && yearsOut > 5 ? sentence : null }
+    : { value: whole(plan.owed), line: plan.perMonth != null ? 'owed, not coming down lately' : 'owed' };
   return (
     <InsightCard
       label="Debt-Free"
       sentence={lock.text(sentence, 'See when you’ll be debt-free at the pace you’re paying it down.')}
+      stat={stat}
       note={
         order === 'off'
           ? 'At the pace your debts have come down lately, paid one at a time, largest first. Each dot is a debt paid off.'
@@ -384,10 +423,19 @@ export function MilestonesCard({ lock }: { lock: Lock }) {
     });
   }
 
+  const stat = ms.next
+    ? {
+        value: short(ms.next.amount),
+        line: ms.next.month ? `next, about ${shortName(ms.next.month)}` : 'next',
+      }
+    : last
+      ? { value: short(last.amount), line: `reached ${shortName(last.month)}` }
+      : undefined;
   return (
     <InsightCard
       label="Milestones"
       sentence={lock.text(sentence, 'See when you passed each milestone and how long each one took.')}
+      stat={stat}
       note="The first month your net worth ended at or above each amount, and the time since the one before. Amounts you were already past when you started tracking show “By” your first month. The next one’s date assumes your pace over the last 12 months."
       {...lock.card}>
       <View style={styles.timeline}>
@@ -450,10 +498,17 @@ export function BiggestMoversCard({ lock }: { lock: Lock }) {
         : `${best.account.name} grew the most ${when}.`
       : `${worst.account.name} dropped the most ${when}.`;
 
+  const lead = best.change > 0 ? best : worst;
+  const stat = {
+    value: roundsToZero(lead.change) ? lock.money(0, { whole: true }) : lock.money(lead.change, { whole: true, signed: true }),
+    color: (lead.change > 0 ? 'up' : 'down') as 'up' | 'down',
+    line: `${lead.account.name}, ${when}`,
+  };
   return (
     <InsightCard
       label="Biggest Movers"
       sentence={lock.text(sentence, 'See which accounts moved your net worth the most.')}
+      stat={stat}
       note="How much each account added to or took from your net worth. Paying down a debt adds. A new account counts from its first balance."
       {...lock.card}>
       <YearPager
