@@ -81,7 +81,7 @@ import {
   type PeriodUnit,
   type YearGoals,
 } from "@/lib/trends";
-import { accountNames, formatMonths, fundBalance, fundStatus, sampleFund } from "@/lib/emergency";
+import { accountNames, formatMonths, fundBalance, fundStatus, sampleFund, spendingAverage } from "@/lib/emergency";
 import { categoryTotals } from "@/lib/spending";
 import type { SpendingGoal } from "@/lib/types";
 import { SampleContext, useStore } from "@/store";
@@ -1069,7 +1069,10 @@ function SpendingSummary({
     );
   }
   const tiles: Tile[] = [];
-  if (sp) tiles.push({ label: "Monthly Avg", value: whole(sp.monthly) });
+  // Only months with spending in them, so a month with just income typed in doesn't pull it down.
+  const spentMonths = (sp?.spent ?? []).filter((v): v is number => v != null && v > 0);
+  if (spentMonths.length)
+    tiles.push({ label: `${year} Avg`, value: whole(Math.round(spentMonths.reduce((a, b) => a + b, 0) / spentMonths.length)) });
   if (sp?.rate != null)
     tiles.push({ label: "Kept", value: lock.locked ? "••%" : goalPercent(sp.rate), color: sp.rate > 0 ? "up" : sp.rate < 0 ? "down" : "text" });
   const topCat = sp?.categories[0];
@@ -1137,6 +1140,9 @@ function EmergencyFundCard() {
 
   const { covered, goal, toGo, balance, target, monthly } = status;
   const linked = status.accounts;
+  // Says which months the cost comes from, so it isn't read as the year's average.
+  const averaged = fund.monthly == null ? spendingAverage({ spend, spendCategories }, today)?.months ?? null : null;
+  const costLabel = averaged == null ? "Monthly Costs" : averaged === 1 ? "Last Month" : `Last ${averaged} Mo Avg`;
   const max = Math.max(goal * 1.12, covered);
   return (
     <InsightCard
@@ -1147,7 +1153,7 @@ function EmergencyFundCard() {
         "See how many months your savings would cover.",
       )}
       note={`${whole(balance)} ${linked?.length ? `in ${accountNames(linked)}` : "saved"} ÷ ${whole(monthly)} a month, ${
-        fund.monthly != null ? "the cost you typed in" : "your average spending over recent months"
+        fund.monthly != null ? "the cost you typed in" : `your average spending over the last ${averaged === 1 ? "month" : `${averaged ?? ""} months`}`
       }. ${goal} months is ${whole(target)}.`}
       {...lock.card}
     >
@@ -1170,7 +1176,7 @@ function EmergencyFundCard() {
       <View style={styles.fundStats}>
         {[
           ["Saved", whole(balance)],
-          ["Monthly Costs", whole(monthly)],
+          [costLabel, whole(monthly)],
           ["Goal", whole(target)],
         ].map(([label, value]) => (
           <View key={label} style={styles.fundStat}>
