@@ -78,9 +78,8 @@ export function TrendHeader({
   const good = invert ? overall.delta <= 0 : overall.delta >= 0;
   // While dragging, the big number stays put and the point's date and value ride along
   // with the finger (just the date on ranges that need Pro).
-  // Between two entries it reads the day under the finger and the line's value there.
-  const tip = (i: number, between?: { day: number; value: number }) => {
-    const p = between ?? points[i];
+  const tip = (i: number) => {
+    const p = points[i];
     if (!p) return null;
     return { title: scrubLabel(p, today), rows: gated ? [] : [{ value: money(p.value) }] };
   };

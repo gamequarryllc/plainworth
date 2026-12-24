@@ -4,7 +4,7 @@ import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from '
 import Svg, { Circle, Defs, Line, LinearGradient, Path, Stop } from 'react-native-svg';
 
 import { timeAxis, valueTicks } from '@/lib/axis';
-import { glideAt, glideReading } from '@/lib/glide';
+import { glideAt } from '@/lib/glide';
 import { haptics } from '@/lib/haptics';
 import type { SeriesPoint } from '@/lib/networth';
 import { layout, useColors } from '@/theme';
@@ -28,11 +28,8 @@ interface Props {
   formatTick?: (value: number) => string;
   /** Labels for all the gridlines at once, when they need to be told apart from each other. Wins over `formatTick`. */
   formatTicks?: (values: number[]) => string[];
-  /**
-   * The date and value shown by the finger while dragging: the nearest entry, and
-   * `between` on a day between two entries (that day and the line's value there).
-   */
-  tip?: (index: number, between?: { day: number; value: number }) => ChartTipContent | null;
+  /** The date and value shown by the finger while dragging: always the nearest entry, never a value in between. */
+  tip?: (index: number) => ChartTipContent | null;
   /** When this changes (and when the chart first appears), the line draws in from the left, like a new range loading. */
   reveal?: string | number;
 }
@@ -190,10 +187,10 @@ export function LineChart({ points, color, height = 160, baseline, onScrub, axis
   const at = fingerX != null ? glideAt(xs, ys, fingerX, skip) : null;
   const activeX = at?.x ?? null;
   const activeY = at?.y ?? null;
-  const reading = at ? glideReading(points, at) : null;
-  const activeDay = reading ? (reading.between?.day ?? points[reading.index]?.day) : undefined;
+  // The dot glides, but the label reads only what was entered: the nearest entry.
+  const activeDay = at ? points[at.nearest]?.day : undefined;
   const dim = at != null;
-  const tipContent = reading && tip ? tip(reading.index, reading.between) : null;
+  const tipContent = at && tip ? tip(at.nearest) : null;
   const labels =
     axis && points.length > 1
       ? timeAxis(points[0].day, points[points.length - 1].day, plotW).map((l) => ({ ...l, x: l.x + gutter }))

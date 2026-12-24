@@ -43,28 +43,3 @@ export function glideAt(xs: number[], ys: number[], px: number, skip?: (i: numbe
     nearest: t < 0.5 ? seg : seg + 1,
   };
 }
-
-/**
- * What the label reads at a spot between two entries: the entry itself on its
- * own day, and on the days in between, that day and the line's value there.
- * `day` may have fractions (several updates on one day).
- */
-export function glideReading(
-  points: { day: number; value: number }[],
-  at: Pick<GlideAt, 'seg' | 't' | 'nearest'>,
-): { index: number; between?: { day: number; value: number } } {
-  const a = points[at.seg];
-  const b = points[at.seg + 1];
-  if (!a || !b) return { index: at.nearest };
-  const day = Math.floor(a.day + (b.day - a.day) * at.t);
-  const dayA = Math.floor(a.day);
-  const dayB = Math.floor(b.day);
-  if (day === dayA && day === dayB) return { index: at.nearest };
-  if (day <= dayA) return { index: at.seg };
-  if (day >= dayB) return { index: at.seg + 1 };
-  const u = (day - a.day) / (b.day - a.day);
-  return {
-    index: at.nearest,
-    between: { day, value: Math.round(a.value + (b.value - a.value) * u) },
-  };
-}

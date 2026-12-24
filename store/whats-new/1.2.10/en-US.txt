@@ -1,0 +1,3 @@
+Chart fix.
+
+• Dragging across a chart now shows only the balances you entered, not values in between.

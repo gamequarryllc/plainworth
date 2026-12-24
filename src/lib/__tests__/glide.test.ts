@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { glideAt, glideReading } from '../glide';
+import { glideAt } from '../glide';
 
 test('chart glide: the dot follows the finger along the line between entries', () => {
   const xs = [0, 100, 200];
@@ -33,27 +33,4 @@ test('chart glide: carried-over points shape the line but the dot stops at real 
     glideAt([0, 1], [0, 1], 0, () => true),
     null,
   );
-});
-
-test('chart glide: the label reads each day between entries, and the entry on its own day', () => {
-  const points = [
-    { day: 100, value: 1000 },
-    { day: 110, value: 2000 },
-  ];
-  const read = (t: number) => glideReading(points, { seg: 0, t, nearest: t < 0.5 ? 0 : 1 });
-  assert.deepEqual(read(0.05), { index: 0 });
-  assert.deepEqual(read(0.3), { index: 0, between: { day: 103, value: 1300 } });
-  assert.deepEqual(read(0.75), {
-    index: 1,
-    between: { day: 107, value: 1700 },
-  });
-  assert.deepEqual(read(1), { index: 1 });
-  // Two updates on one day: the nearer one.
-  const same = [
-    { day: 100.25, value: 1 },
-    { day: 100.5, value: 2 },
-  ];
-  assert.deepEqual(glideReading(same, { seg: 0, t: 0.7, nearest: 1 }), {
-    index: 1,
-  });
 });
