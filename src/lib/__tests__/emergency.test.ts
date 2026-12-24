@@ -27,6 +27,14 @@ test('spending average uses finished months, without income', () => {
   assert.deepEqual(spendingAverage(data(), '2026-11-13'), { amount: 3_960_00, months: 5 });
 });
 
+test('spending average skips months with nothing spent, so one or two months average only those', () => {
+  const d = emptyData();
+  d.spend['2026-03'] = { rent: 2_000_00 };
+  d.spend['2026-04'] = { 'paycheck-1': 5_000_00 }; // income only: not a month of spending
+  d.spend['2026-09'] = { rent: 3_000_00 };
+  assert.deepEqual(spendingAverage(d, '2026-11-13'), { amount: 2_500_00, months: 2 });
+});
+
 test('months covered from what was typed in, with a graph point per change', () => {
   const fund: EmergencyFund = {
     saved: [
